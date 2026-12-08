@@ -594,6 +594,7 @@ export class Conductor {
       model: node.data.model,
       capabilities: node.data.capabilities,
       mcpServers: node.data.mcpServers,
+      skills: node.data.skills,
       permissions: effectivePermissions(flow, node),
       zone: node.zone,
       iteration: run.iteration + 1,

@@ -1,7 +1,9 @@
-import { Anchor, ArrowRight, Copy, EyeOff, Info, Lock, MessageSquareQuote, Plus, ShieldAlert, Trash2, TriangleAlert, CircleX, Workflow } from "lucide-react";
+import { Anchor, ArrowRight, BookMarked, Copy, EyeOff, Info, Lock, MessageSquareQuote, Plug, Plus, Radar, Search, ShieldAlert, Trash2, TriangleAlert, CircleX, Workflow } from "lucide-react";
 import type { Capability as Cap } from "../../core/compile.js";
 import type { Issue, ValidationReport } from "../../core/validate.js";
 import { CAPABILITIES, type ContextPolicy, type Flow, type FlowNode, type NodeOf, type Permissions, type Zone } from "../../shared/schema.js";
+import type { SuiteStatus } from "../../shared/suite.js";
+import type { SuiteTab } from "./SuiteDialog.js";
 import type { Selection } from "../canvas/Canvas.js";
 import { GateGauge } from "../canvas/nodes.js";
 import { TYPE_META, ZONE_COLORS, uniqueId } from "../meta.js";
@@ -12,9 +14,11 @@ interface Props {
   selection: Selection;
   validation: ValidationReport;
   capabilities: Cap[];
+  suite?: SuiteStatus | null;
   onChange: (updater: (f: Flow) => Flow) => void;
   onSelect: (s: Selection) => void;
   onFocus: (issue: Issue) => void;
+  onOpenSuite?: (tab: SuiteTab, skillMode?: "local" | "github") => void;
 }
 
 export function Inspector(props: Props) {
@@ -154,7 +158,7 @@ function FlowOverview({ flow, validation, capabilities, onChange, onFocus }: Pro
 
 // ---------------------------------------------------------------- nodes
 
-function NodeInspector({ flow, node, validation, onChange, onSelect, onFocus }: Props & { node: FlowNode }) {
+function NodeInspector({ flow, node, validation, suite, onChange, onSelect, onFocus, onOpenSuite }: Props & { node: FlowNode }) {
   const meta = TYPE_META[node.type];
   const Icon = meta.icon;
   const nodeIssues = validation.issues.filter((i) => i.nodeId === node.id);
@@ -210,7 +214,7 @@ function NodeInspector({ flow, node, validation, onChange, onSelect, onFocus }: 
           )}
         </Section>
         {node.type === "brief" && <BriefForm node={node as NodeOf<"brief">} onChange={onChange} />}
-        {node.type === "agent" && <AgentForm node={node as NodeOf<"agent">} onChange={onChange} />}
+        {node.type === "agent" && <AgentForm node={node as NodeOf<"agent">} suite={suite} onChange={onChange} onOpenSuite={onOpenSuite} />}
         {node.type === "artifact" && <ArtifactForm node={node as NodeOf<"artifact">} onChange={onChange} />}
         {node.type === "judge" && <JudgeForm node={node as NodeOf<"judge">} onChange={onChange} />}
         {node.type === "gate" && <GateForm node={node as NodeOf<"gate">} onChange={onChange} />}
@@ -256,38 +260,106 @@ function BriefForm({ node, onChange }: { node: NodeOf<"brief">; onChange: Props[
   );
 }
 
-function AgentForm({ node, onChange }: { node: NodeOf<"agent">; onChange: Props["onChange"] }) {
+function AgentForm({
+  node,
+  suite,
+  onChange,
+  onOpenSuite,
+}: {
+  node: NodeOf<"agent">;
+  suite?: SuiteStatus | null;
+  onChange: Props["onChange"];
+  onOpenSuite?: Props["onOpenSuite"];
+}) {
   const set = (data: Partial<NodeOf<"agent">["data"]>) => patchNode<NodeOf<"agent">>(onChange, node.id, (n) => ({ ...n, data: { ...n.data, ...data } }));
+  const skillByName = new Map((suite?.skills ?? []).map((s) => [s.name.toLowerCase(), s]));
+  const availableSkills = (suite?.skills ?? []).filter((s) => !node.data.skills.some((a) => a.toLowerCase() === s.name.toLowerCase()));
   return (
-    <Section title="Agent">
-      <Field label="Role">
-        <TextInput value={node.data.role} onChange={(v) => set({ role: v })} />
-      </Field>
-      <Field label="Instructions">
-        <TextArea rows={5} value={node.data.instructions} onChange={(v) => set({ instructions: v })} placeholder="How this agent should work, and what it must produce" />
-      </Field>
-      <Field label="Model">
-        <Segmented
-          value={node.data.model}
-          onChange={(v) => set({ model: v })}
-          options={[
-            { value: "inherit", label: "Inherit" },
-            { value: "fast", label: "Fast" },
-            { value: "strong", label: "Strong" },
-          ]}
-        />
-      </Field>
-      <Field label="Capabilities" hint="What the agent intends to use. Its bubble decides what it may use.">
-        <div className="checks">
-          {CAPABILITIES.map((c) => (
-            <Toggle key={c} label={c} checked={node.data.capabilities.includes(c)} onChange={(on) => set({ capabilities: on ? [...node.data.capabilities, c] : node.data.capabilities.filter((x) => x !== c) })} />
-          ))}
-        </div>
-      </Field>
-      <Field label="MCP servers" hint="By server name, e.g. blender, figma.">
-        <TagInput values={node.data.mcpServers} onChange={(v) => set({ mcpServers: v })} placeholder="blender" />
-      </Field>
-    </Section>
+    <>
+      <Section title="Agent">
+        <Field label="Role">
+          <TextInput value={node.data.role} onChange={(v) => set({ role: v })} />
+        </Field>
+        <Field label="Instructions">
+          <TextArea rows={5} value={node.data.instructions} onChange={(v) => set({ instructions: v })} placeholder="How this agent should work, and what it must produce" />
+        </Field>
+        <Field label="Model">
+          <Segmented
+            value={node.data.model}
+            onChange={(v) => set({ model: v })}
+            options={[
+              { value: "inherit", label: "Inherit" },
+              { value: "fast", label: "Fast" },
+              { value: "strong", label: "Strong" },
+            ]}
+          />
+        </Field>
+        <Field label="Capabilities" hint="What the agent intends to use. Its bubble decides what it may use.">
+          <div className="checks">
+            {CAPABILITIES.map((c) => (
+              <Toggle key={c} label={c} checked={node.data.capabilities.includes(c)} onChange={(on) => set({ capabilities: on ? [...node.data.capabilities, c] : node.data.capabilities.filter((x) => x !== c) })} />
+            ))}
+          </div>
+        </Field>
+        <Field label="MCP servers" hint="By server name, e.g. blender, figma.">
+          <TagInput values={node.data.mcpServers} onChange={(v) => set({ mcpServers: v })} placeholder="blender" />
+        </Field>
+      </Section>
+
+      <Section
+        title="Skills · Skill Doctor"
+        aside={
+          onOpenSuite && (
+            <button type="button" className="ghostbtn ghostbtn--sm" onClick={() => onOpenSuite("skills", "github")}>
+              <Search size={11} /> Find on GitHub
+            </button>
+          )
+        }
+      >
+        <Field label="Attached SKILL.md skills" hint="Compiled into this agent's system prompt and checked for hygiene issues.">
+          <TagInput values={node.data.skills} onChange={(v) => set({ skills: v })} placeholder="blender-core" />
+        </Field>
+        {node.data.skills.length > 0 && suite && (
+          <div className="suite-mini">
+            {node.data.skills.map((name) => {
+              const info = skillByName.get(name.toLowerCase());
+              return (
+                <div key={name} className="suite-mini__row">
+                  <BookMarked size={12} />
+                  <span>{name}</span>
+                  {!info ? (
+                    <em className="flag flag--plateau">not installed locally</em>
+                  ) : info.issues.length ? (
+                    <em className="flag flag--plateau" title={info.issues.map((i) => i.message).join("\n")}>
+                      {info.issues.length} finding
+                    </em>
+                  ) : (
+                    <em className="flag flag--best">~{info.estimatedTokens}t · clean</em>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {availableSkills.length > 0 && (
+          <select
+            className="input input--small"
+            value=""
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val && !node.data.skills.includes(val)) set({ skills: [...node.data.skills, val] });
+            }}
+          >
+            <option value="">+ Attach an installed local skill ({availableSkills.length})…</option>
+            {availableSkills.slice(0, 60).map((s) => (
+              <option key={s.path} value={s.name}>
+                {s.name} ({s.scopeLabel} · ~{s.estimatedTokens}t{s.issues.length ? ` · ${s.issues.length}⚠` : ""})
+              </option>
+            ))}
+          </select>
+        )}
+      </Section>
+    </>
   );
 }
 
@@ -556,7 +628,7 @@ function EdgeInspector({ flow, edgeId, validation, onChange, onSelect, onFocus }
 
 // ---------------------------------------------------------------- zones
 
-function ZoneInspector({ flow, zone, validation, onChange, onSelect, onFocus }: Props & { zone: Zone }) {
+function ZoneInspector({ flow, zone, validation, suite, onChange, onSelect, onFocus, onOpenSuite }: Props & { zone: Zone }) {
   const p = zone.permissions;
   const set = (patch: Partial<Zone>) => onChange((f) => ({ ...f, zones: f.zones.map((z) => (z.id === zone.id ? { ...z, ...patch } : z)) }));
   const setP = (patch: Partial<Permissions>) => set({ permissions: { ...p, ...patch } });
@@ -622,8 +694,45 @@ function ZoneInspector({ flow, zone, validation, onChange, onSelect, onFocus }: 
         <Section title="Git">
           <Segmented value={p.git} onChange={(v) => setP({ git: v })} options={[{ value: "none", label: "None" }, { value: "commit", label: "Commit" }, { value: "push", label: "Push" }]} />
         </Section>
-        <Section title="MCP servers">
+        <Section
+          title="MCP servers · X-Ray"
+          aside={
+            onOpenSuite && (
+              <button type="button" className="ghostbtn ghostbtn--sm" onClick={() => onOpenSuite("xray")}>
+                <Radar size={11} /> X-Ray
+              </button>
+            )
+          }
+        >
           <TagInput values={p.mcpServers} onChange={(v) => setP({ mcpServers: v })} placeholder="blender, or * for all" />
+          {suite && suite.mcpServers.length > 0 && (
+            <div className="xray-picks">
+              <span className="field__hint">Discovered locally (click to toggle):</span>
+              <div className="xray-picks__grid">
+                {suite.mcpServers.map((s) => {
+                  const on = p.mcpServers.includes(s.name);
+                  const bad = s.warnings.length > 0 || (s.xray?.alerts ?? 0) > 0;
+                  return (
+                    <button
+                      key={s.name}
+                      type="button"
+                      className={`xpick ${on ? "is-on" : ""} ${bad ? "is-warn" : ""}`}
+                      title={`${s.name} [${s.hosts.join(", ")}]${s.xray ? ` · ${s.xray.estimatedTokens} tok (${s.xray.toolCount} tools)` : ""}`}
+                      onClick={() =>
+                        setP({
+                          mcpServers: on ? p.mcpServers.filter((x) => x !== s.name) : [...p.mcpServers, s.name],
+                        })
+                      }
+                    >
+                      <Plug size={10} />
+                      <span>{s.name}</span>
+                      {s.xray && <em>{s.xray.estimatedTokens >= 1000 ? `${(s.xray.estimatedTokens / 1000).toFixed(1)}k` : s.xray.estimatedTokens}t</em>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </Section>
       </div>
     </div>

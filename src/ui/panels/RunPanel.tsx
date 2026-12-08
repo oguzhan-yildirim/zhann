@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, CircleStop, Crown, Flag, ImageOff, RotateCcw, Star, TrendingDown, UserRoundCheck, X, FileText, Activity, PauseCircle } from "lucide-react";
+import { Check, CircleStop, Crown, Download, Flag, ImageOff, RotateCcw, Star, TrendingDown, UserRoundCheck, X, FileText, Activity, PauseCircle } from "lucide-react";
 import type { NodeOf } from "../../shared/schema.js";
 import type { RunState, Version } from "../../shared/run.js";
-import type { ArtifactPreview, Bridge, RunPayload } from "../bridge.js";
+import type { ArtifactPreview, Bridge, ReplayResult, RunPayload } from "../bridge.js";
 import { fmtScore, timeAgo } from "../meta.js";
 import { ScoreChart } from "./ScoreChart.js";
 
@@ -47,6 +47,7 @@ export function RunPanel({ bridge, payload, onClose, onChanged, toast }: Props) 
   const [decisionVersion, setDecisionVersion] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { cache, load } = useArtifact(bridge, run.id);
 
   const gate = flow.nodes.find((n) => n.type === "gate") as NodeOf<"gate"> | undefined;
@@ -96,6 +97,27 @@ export function RunPanel({ bridge, payload, onClose, onChanged, toast }: Props) 
     }
   };
 
+  const exportReplay = async () => {
+    setExporting(true);
+    try {
+      const res = await bridge.call<ReplayResult>("app_export_replay", { runId: run.id });
+      if (res.html) {
+        const blob = new Blob([res.html], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `zhann-replay-${run.id}.html`;
+        a.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+      toast(`Exported ${res.path} · ${res.redactions} secret/PII scrubbed`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const thumb = (v: Version) => {
     const idx = v.files.findIndex((f) => isImage(f.path));
     if (idx < 0) return null;
@@ -130,6 +152,15 @@ export function RunPanel({ bridge, payload, onClose, onChanged, toast }: Props) 
           <span className="muted">updated {timeAgo(run.updatedAt)}</span>
         </div>
         <div className="runp__actions">
+          <button
+            type="button"
+            className="ghostbtn ghostbtn--sm"
+            onClick={() => void exportReplay()}
+            disabled={exporting}
+            title="Export secret-redacted standalone HTML replay (Blackbox Engine)"
+          >
+            <Download size={13} /> {exporting ? "Exporting…" : "Replay HTML"}
+          </button>
           {active && (
             <button type="button" className="ghostbtn ghostbtn--sm ghostbtn--danger" onClick={stop} disabled={busy}>
               <CircleStop size={13} /> Stop

@@ -3,7 +3,7 @@ import { Check, Copy, FilePlus2, FileCode2, FilePen, FileCheck2, Play, Sparkles,
 import type { Capability, Target } from "../../core/compile.js";
 import type { TemplateInfo } from "../../core/templates.js";
 import type { Flow } from "../../shared/schema.js";
-import type { Bridge, CompileTargetResult } from "../bridge.js";
+import type { Bridge, CompileTargetResult, SuiteStatus } from "../bridge.js";
 
 export function Logo({ size = 22, word = true }: { size?: number; word?: boolean }) {
   return (
@@ -46,7 +46,21 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
 
 // ---------------------------------------------------------------- compile
 
-export function CompileDialog({ bridge, flow, capabilities, onClose, toast }: { bridge: Bridge; flow: Flow; capabilities: Capability[]; onClose: () => void; toast: (m: string, e?: boolean) => void }) {
+export function CompileDialog({
+  bridge,
+  flow,
+  capabilities,
+  suite,
+  onClose,
+  toast,
+}: {
+  bridge: Bridge;
+  flow: Flow;
+  capabilities: Capability[];
+  suite?: SuiteStatus | null;
+  onClose: () => void;
+  toast: (m: string, e?: boolean) => void;
+}) {
   const [target, setTarget] = useState<Target>("claude");
   const [results, setResults] = useState<Record<string, CompileTargetResult>>({});
   const [file, setFile] = useState(0);
@@ -67,6 +81,7 @@ export function CompileDialog({ bridge, flow, capabilities, onClose, toast }: { 
 
   const res = results[target];
   const cap = capabilities.find((c) => c.target === target);
+  const readiness = suite?.hostReadiness.find((h) => h.target === target);
   const write = async (all: boolean) => {
     setBusy(true);
     try {
@@ -107,6 +122,22 @@ export function CompileDialog({ bridge, flow, capabilities, onClose, toast }: { 
           ))}
         </nav>
         {cap && <p className="compile__summary">{cap.summary}</p>}
+        {readiness && (
+          <div className="compile__ready">
+            <span className={`flag ${readiness.configDetected ? "flag--best" : ""}`}>
+              {readiness.configDetected ? `${readiness.name} config detected` : `${readiness.name} config not yet detected`}
+            </span>
+            <span className={`flag ${readiness.hasZhann ? "flag--best" : "flag--plateau"}`}>
+              {readiness.hasZhann ? "zhann MCP registered" : "zhann MCP will be added on write"}
+            </span>
+            {readiness.requiredServers.length > 0 &&
+              (readiness.missingServers.length === 0 ? (
+                <span className="flag flag--best">all {readiness.requiredServers.length} flow MCP server(s) ready</span>
+              ) : (
+                <span className="flag flag--plateau">missing on {readiness.name}: {readiness.missingServers.join(", ")}</span>
+              ))}
+          </div>
+        )}
         {error ? (
           <div className="callout callout--error">{error}</div>
         ) : !res ? (

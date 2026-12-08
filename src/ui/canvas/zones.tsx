@@ -2,6 +2,7 @@ import { memo } from "react";
 import { ViewportPortal } from "@xyflow/react";
 import { GitBranch, Globe, PenLine, Plug, Terminal, Lock } from "lucide-react";
 import type { Zone } from "../../shared/schema.js";
+import type { DiscoveredMcpServer } from "../../shared/suite.js";
 
 export interface Rect {
   x: number;
@@ -103,19 +104,50 @@ export function zoneShapes(zones: Zone[], rectsByZone: Map<string, Rect[]>): Zon
   return out;
 }
 
-function PermChips({ zone }: { zone: Zone }) {
+function PermChips({ zone, serverMap }: { zone: Zone; serverMap?: Map<string, DiscoveredMcpServer> }) {
   const p = zone.permissions;
-  const items: { icon: React.ReactNode; text: string; title: string; danger?: boolean }[] = [];
+  const items: { icon: React.ReactNode; text: string; title: string; danger?: boolean; tone?: "ok" | "warn" }[] = [];
   if (p.write.length) items.push({ icon: <PenLine size={10} />, text: p.write.length === 1 ? p.write[0] : `${p.write.length} paths`, title: `Write: ${p.write.join(", ")}` });
   if (p.shell !== "none") items.push({ icon: <Terminal size={10} />, text: p.shell === "any" ? "any" : p.shellAllow.slice(0, 2).join(", ") || "–", title: `Shell: ${p.shell}`, danger: p.shell === "any" });
   if (p.network !== "none") items.push({ icon: <Globe size={10} />, text: p.network === "any" ? "any" : `${p.networkAllow.length}`, title: `Network: ${p.network}`, danger: p.network === "any" });
   if (p.git !== "none") items.push({ icon: <GitBranch size={10} />, text: p.git, title: `Git: ${p.git}`, danger: p.git === "push" });
-  if (p.mcpServers.length) items.push({ icon: <Plug size={10} />, text: p.mcpServers.join(", "), title: `MCP: ${p.mcpServers.join(", ")}` });
+  if (p.mcpServers.length) {
+    if (serverMap) {
+      let missing = 0;
+      let alerts = 0;
+      let tokens = 0;
+      const details: string[] = [];
+      for (const name of p.mcpServers) {
+        if (name === "*") {
+          details.push("*: all MCP servers");
+          continue;
+        }
+        const info = serverMap.get(name.toLowerCase());
+        if (!info) {
+          missing++;
+          details.push(`${name}: not configured locally`);
+        } else {
+          tokens += info.xray?.estimatedTokens ?? 0;
+          alerts += info.warnings.length + (info.xray?.alerts ?? 0);
+          details.push(`${name}: ${info.hosts.join(", ")}${info.xray ? ` · ${info.xray.estimatedTokens} tok` : ""}`);
+        }
+      }
+      const suffix = tokens > 0 ? ` · ${tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : tokens}t` : "";
+      items.push({
+        icon: <Plug size={10} />,
+        text: `${p.mcpServers.join(", ")}${suffix}`,
+        title: `MCP X-Ray:\n${details.join("\n")}`,
+        tone: missing > 0 || alerts > 0 ? "warn" : "ok",
+      });
+    } else {
+      items.push({ icon: <Plug size={10} />, text: p.mcpServers.join(", "), title: `MCP: ${p.mcpServers.join(", ")}` });
+    }
+  }
   if (!items.length) items.push({ icon: <Lock size={10} />, text: "read-only", title: "No write, shell, network or git" });
   return (
     <>
       {items.map((it, i) => (
-        <span key={i} className={`zperm ${it.danger ? "is-danger" : ""}`} title={it.title}>
+        <span key={i} className={`zperm ${it.danger ? "is-danger" : ""} ${it.tone ? `is-${it.tone}` : ""}`} title={it.title}>
           {it.icon}
           {it.text}
         </span>
@@ -128,11 +160,13 @@ export const ZoneLayer = memo(function ZoneLayer({
   shapes,
   selectedZoneId,
   hoverZoneId,
+  serverMap,
   onSelect,
 }: {
   shapes: ZoneShape[];
   selectedZoneId: string | null;
   hoverZoneId: string | null;
+  serverMap?: Map<string, DiscoveredMcpServer>;
   onSelect: (id: string) => void;
 }) {
   return (
@@ -161,7 +195,7 @@ export const ZoneLayer = memo(function ZoneLayer({
           >
             <span className="zlabel__dot" />
             <span className="zlabel__name">{s.zone.label}</span>
-            <PermChips zone={s.zone} />
+            <PermChips zone={s.zone} serverMap={serverMap} />
           </button>
         ))}
       </div>

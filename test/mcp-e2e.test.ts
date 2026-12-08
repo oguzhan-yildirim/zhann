@@ -334,7 +334,7 @@ describe("Studio HTTP bridge", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as ToolResult;
     expect(body.isError).toBeFalsy();
-    expect(body.structuredContent).toMatchObject({ projectDir: dir, version: "1.0.0" });
+    expect(body.structuredContent).toMatchObject({ projectDir: dir, version: "1.1.0" });
 
     const created = (await (await post({ name: "app_create_flow", arguments: { template: "series-audit" } }, { "x-zhann-token": studio.token })).json()) as ToolResult;
     expect(created.structuredContent!.flow.id).toBe("series-audit");

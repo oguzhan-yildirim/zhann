@@ -2,6 +2,17 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.1.0] - 2026-12-08
+
+### Added
+- **zhann Suite Control Plane (`SuiteDialog` + `src/core/suite.ts`)**: Unifies the entire 6-tool open-source suite right inside zhann Studio without turning it into a monolith:
+  - **MCP X-Ray Lens**: Discovers configured MCP servers across Antigravity, Claude Code, Cursor, Codex, and Gemini CLI, reads cached `mcp-xray` probe metrics (token tax, tool count, latency, poisoning alerts), highlights posture directly on Permission Bubble pills, and adds a 1-click local MCP server picker in the Bubble Inspector.
+  - **Skill Doctor & Find My Skill Lens**: Scans installed local `SKILL.md` skills across project and global agent folders, checks for duplicates, missing descriptions, broken local refs, oversized skills, and risky shell patterns; adds `skills: string[]` to Agent nodes (compiled into prompts across all 5 hosts) plus an opt-in GitHub `SKILL.md` search right inside Studio.
+  - **MCP Switchboard Lens**: Computes a 5-platform Host Readiness Matrix comparing flow requirements against each host's detected MCP config, surfaced both in the Suite Control Center and inside the Compile Dialog.
+  - **Agent Blackbox Replay Engine (`src/core/replay.ts`)**: Exports any run as a standalone, shareable, dark/light-themed single-file HTML replay (`.zhann/runs/<id>/replay.html`) with automatic secret & PII redaction (tokens, bearer headers, env secrets, emails, home paths, PEM keys), embedded evidence snapshots, score trajectory SVG, blind panel tables, and conductor timeline.
+- **New MCP tools & CLI commands**: `zhann_suite_status`, `zhann_export_replay`, `zhann suite [flow] [--json]`, and `zhann replay <runId> [--out file.html]`.
+- **192 Automated Tests** across 9 test files.
+
 ## [1.0.0] - 2026-12-08
 
 ### Added

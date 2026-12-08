@@ -6,7 +6,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { TARGETS, type Target } from "../core/compile.js";
 import { safeParseFlow, type Flow } from "../shared/schema.js";
 import { createZhannServer } from "./mcp-server.js";
-import { Ops, VERSION, formatRun } from "./ops.js";
+import { Ops, VERSION, formatRun, formatSuite } from "./ops.js";
 import { startStudio } from "./studio.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +52,8 @@ ${C.bold("Usage")}
   zhann compile <flow> --target claude,codex,cursor,antigravity,gemini|all [--write]
   zhann runs                    List recent runs
   zhann run <runId>             Show a run's score history
+  zhann replay <runId> [--out file.html]                        Export redacted HTML replay
+  zhann suite [flow]            Inspect 6-tool suite, MCP X-Ray, Skill Doctor & host readiness
   zhann approve <runId> <node> [--version-n N] [--note "..."]   Human checkpoint: approve
   zhann revise  <runId> <node> --note "..."                     Human checkpoint: send back
   zhann stop <runId>            Stop a run, keeping the best version
@@ -211,6 +213,17 @@ async function main() {
     case "stop": {
       const run = ops.conductor.stop(need(rest[0], "run id"));
       console.log(json ? JSON.stringify(run, null, 2) : formatRun(run));
+      return;
+    }
+    case "suite": {
+      const status = ops.suiteStatus(rest[0]);
+      console.log(json ? JSON.stringify(status, null, 2) : formatSuite(status));
+      return;
+    }
+    case "replay": {
+      const res = ops.exportReplay(need(rest[0], "run id"), str(flags, "out"), false);
+      if (json) console.log(JSON.stringify(res, null, 2));
+      else console.log(`${C.green("exported")} ${res.path}  ${C.dim(`${(res.bytes / 1024).toFixed(1)} KB · ${res.versions} versions · ${res.redactions} secrets/PII scrubbed`)}`);
       return;
     }
     default:

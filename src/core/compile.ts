@@ -128,6 +128,14 @@ export function agentSystemPrompt(flow: Flow, node: NodeOf<"agent">): string {
     `You are the ${node.data.role} in the zhann flow "${flow.name}".`,
     "",
     node.data.instructions.trim() || "Do the work described in the brief.",
+    ...(node.data.skills.length
+      ? [
+          "",
+          "## Attached skills",
+          "Read and follow these installed `SKILL.md` skills before starting:",
+          ...node.data.skills.map((s) => `- \`${s}\``),
+        ]
+      : []),
     "",
     `## Your permission bubble${zone ? `: ${zone.label}` : ""}`,
     ...describePermissions(perms).map((l) => `- ${l}`),

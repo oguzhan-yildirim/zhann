@@ -28,6 +28,9 @@ description: >-
    - `human`: stop immediately and notify the user. Only a person may approve or revise (via zhann Studio or `zhann approve` / `zhann revise`).
    - `done`: report the outcome, `shippedVersion`, and `shippedFiles`.
 
+5. **Inspect the Suite Control Plane**: call `zhann_suite_status` (optional `flowId`) to see installed sibling tools (`mcp-xray`, `skill-doctor`, `find-my-skill`, `mcp-switchboard`, `agent-blackbox`), local MCP servers with cached X-Ray metrics, `SKILL.md` hygiene findings, and 5-host readiness.
+6. **Export shareable run replays**: call `zhann_export_replay` (`runId`) to generate a secret-and-PII-redacted standalone HTML replay under `.zhann/runs/<id>/replay.html`.
+
 ## Non-negotiable rules
 
 - Never edit files inside `.zhann/`.

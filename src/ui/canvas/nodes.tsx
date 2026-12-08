@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { Anchor, Eye, EyeOff, Globe, Hourglass, PenLine, Plug, Sparkles, Terminal, BookOpen, Layers, Snowflake } from "lucide-react";
+import { Anchor, BookMarked, Eye, EyeOff, Globe, Hourglass, PenLine, Plug, Sparkles, Terminal, BookOpen, Layers, Snowflake } from "lucide-react";
 import type { FlowNode, NodeOf } from "../../shared/schema.js";
 import { TYPE_META, fmtScore } from "../meta.js";
 
@@ -20,6 +20,7 @@ export interface ZNodeData extends Record<string, unknown> {
   issues?: { errors: number; warnings: number };
   run?: NodeRunOverlay;
   threshold?: number;
+  skillWarn?: number;
 }
 
 export type ZNode = Node<ZNodeData>;
@@ -122,6 +123,15 @@ export const AgentNode = memo(function AgentNode({ data, selected }: NodeProps<Z
             {s}
           </span>
         ))}
+        {n.data.skills.length > 0 && (
+          <span
+            className={`chip ${data.skillWarn ? "chip--warn" : "chip--skill"}`}
+            title={`Skills: ${n.data.skills.join(", ")}${data.skillWarn ? ` (${data.skillWarn} finding/missing)` : ""}`}
+          >
+            <BookMarked size={11} />
+            {n.data.skills.length} skill{n.data.skills.length > 1 ? "s" : ""}
+          </span>
+        )}
         {n.data.model !== "inherit" && (
           <span className="chip chip--model">
             <Sparkles size={11} />

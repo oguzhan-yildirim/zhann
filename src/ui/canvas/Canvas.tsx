@@ -12,7 +12,8 @@ import {
   type OnConnect,
   applyNodeChanges,
 } from "@xyflow/react";
-import type { ContextPolicy, Flow, FlowEdge, NodeType, Port } from "../../shared/schema.js";
+import type { ContextPolicy, Flow, FlowEdge, NodeOf, NodeType, Port } from "../../shared/schema.js";
+import type { SuiteStatus } from "../../shared/suite.js";
 import { edgeTypes, type ZEdge } from "./edges.js";
 import { nodeTypes, type NodeRunOverlay, type ZNode } from "./nodes.js";
 import { ZoneLayer, pointInPolygon, zoneShapes, type Rect } from "./zones.js";
@@ -31,6 +32,7 @@ export interface CanvasProps {
   flowingEdges: Set<string>;
   edgeCounts: Map<string, number>;
   fitKey: string;
+  suite?: SuiteStatus | null;
 }
 
 const DEFAULT_SIZE: Record<NodeType, { w: number; h: number }> = {
@@ -64,12 +66,15 @@ export function connectionProblem(flow: Flow, c: { source: string; target: strin
 }
 
 export function Canvas(props: CanvasProps) {
-  const { flow, onChange, selection, onSelect, overlay, issuesByNode, issuesByEdge, flowingEdges, edgeCounts, fitKey } = props;
+  const { flow, onChange, selection, onSelect, overlay, issuesByNode, issuesByEdge, flowingEdges, edgeCounts, fitKey, suite } = props;
   const rf = useReactFlow();
   const [rfNodes, setRfNodes] = useState<ZNode[]>([]);
   const [hoverZone, setHoverZone] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const hintTimer = useRef<number | undefined>(undefined);
+
+  const serverMap = useMemo(() => (suite ? new Map(suite.mcpServers.map((s) => [s.name.toLowerCase(), s])) : undefined), [suite]);
+  const skillMap = useMemo(() => (suite ? new Map(suite.skills.map((s) => [s.name.toLowerCase(), s])) : undefined), [suite]);
 
   const zonesById = useMemo(() => new Map(flow.zones.map((z) => [z.id, z])), [flow.zones]);
   const gateThreshold = useMemo(() => {
@@ -96,11 +101,18 @@ export function Canvas(props: CanvasProps) {
             issues: issuesByNode.get(n.id),
             run: overlay.get(n.id),
             threshold: gateThreshold,
+            skillWarn:
+              n.type === "agent" && skillMap
+                ? (n as NodeOf<"agent">).data.skills.reduce((acc, name) => {
+                    const sk = skillMap.get(name.toLowerCase());
+                    return acc + (!sk ? 1 : sk.issues.length);
+                  }, 0)
+                : 0,
           },
         } as ZNode;
       });
     });
-  }, [flow.nodes, zonesById, selection, issuesByNode, overlay, gateThreshold]);
+  }, [flow.nodes, zonesById, selection, issuesByNode, overlay, gateThreshold, skillMap]);
 
   useEffect(() => {
     const t = window.setTimeout(() => rf.fitView({ padding: 0.16, duration: 360, maxZoom: 1.05 }), 220);
@@ -299,7 +311,13 @@ export function Canvas(props: CanvasProps) {
         snapGrid={[10, 10]}
         defaultEdgeOptions={{ type: "context" }}
       >
-        <ZoneLayer shapes={shapes} selectedZoneId={selection?.kind === "zone" ? selection.id : null} hoverZoneId={hoverZone} onSelect={(id) => onSelect({ kind: "zone", id })} />
+        <ZoneLayer
+          shapes={shapes}
+          selectedZoneId={selection?.kind === "zone" ? selection.id : null}
+          hoverZoneId={hoverZone}
+          serverMap={serverMap}
+          onSelect={(id) => onSelect({ kind: "zone", id })}
+        />
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} className="canvas__grid" />
         <Controls showInteractive={false} position="bottom-left" className="canvas__controls" />
         <MiniMap

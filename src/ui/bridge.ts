@@ -4,6 +4,9 @@ import type { ValidationReport } from "../core/validate.js";
 import type { Capability, CompiledFile, Target } from "../core/compile.js";
 import type { TemplateInfo } from "../core/templates.js";
 import type { FlowListing } from "../core/store.js";
+import type { RemoteSkillHit, ReplayResult, SuiteStatus } from "../shared/suite.js";
+
+export type { RemoteSkillHit, ReplayResult, SuiteStatus };
 
 export interface Bridge {
   mode: "mcp" | "http";

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
+  Blocks,
   ChevronDown,
   CircleDashed,
   Code2,
@@ -23,11 +24,12 @@ import {
 import type { Flow, NodeType } from "../shared/schema.js";
 import type { RunSummary } from "../shared/run.js";
 import { validateFlow, type Issue } from "../core/validate.js";
-import type { Bridge, RunPayload, StudioState, ArtifactPreview } from "./bridge.js";
+import type { Bridge, RunPayload, StudioState, ArtifactPreview, SuiteStatus } from "./bridge.js";
 import { Canvas, type Selection } from "./canvas/Canvas.js";
 import type { NodeRunOverlay } from "./canvas/nodes.js";
 import { Inspector } from "./panels/Inspector.js";
 import { RunPanel } from "./panels/RunPanel.js";
+import { SuiteDialog, type SuiteTab } from "./panels/SuiteDialog.js";
 import { CompileDialog, Logo, RunDialog, TemplatesDialog, Welcome } from "./panels/dialogs.js";
 import { PALETTE_ORDER, TYPE_META, ZONE_COLORS, createNode, fmtScore, timeAgo, uniqueId } from "./meta.js";
 
@@ -63,7 +65,9 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
   const [saveState, setSaveState] = useState<"saved" | "dirty" | "saving" | "error">("saved");
   const [selection, setSelection] = useState<Selection>(null);
   const [runPayload, setRunPayload] = useState<RunPayload | null>(null);
-  const [dialog, setDialog] = useState<null | "compile" | "run" | "templates">(null);
+  const [suite, setSuite] = useState<SuiteStatus | null>(null);
+  const [suiteIntent, setSuiteIntent] = useState<{ tab: SuiteTab; skillMode: "local" | "github" }>({ tab: "overview", skillMode: "local" });
+  const [dialog, setDialog] = useState<null | "compile" | "run" | "templates" | "suite">(null);
   const [menu, setMenu] = useState<null | "flows" | "runs">(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [fitKey, setFitKey] = useState("init");
@@ -84,6 +88,18 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
 
   // ------------------------------------------------------------ loading
 
+  const loadSuite = useCallback(
+    async (flowId?: string | null) => {
+      try {
+        const res = await bridge.call<SuiteStatus>("app_suite_status", flowId ? { flowId } : {});
+        setSuite(res);
+      } catch {
+        // non-blocking
+      }
+    },
+    [bridge]
+  );
+
   const loadState = useCallback(
     async (flowId?: string | null) => {
       const s = await bridge.call<StudioState>("app_state", flowId ? { flowId } : {});
@@ -96,9 +112,10 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
       setSelection(null);
       setFitKey(`${s.flow?.id ?? "none"}-${Date.now()}`);
       s.runs.forEach((r) => knownRuns.current.add(r.id));
+      void loadSuite(s.flow?.id ?? null);
       return s;
     },
-    [bridge]
+    [bridge, loadSuite]
   );
 
   useEffect(() => {
@@ -388,6 +405,58 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
     toast("Flow deleted");
   };
 
+  const openSuite = useCallback((tab: SuiteTab = "overview", skillMode: "local" | "github" = "local") => {
+    setSuiteIntent({ tab, skillMode });
+    setDialog("suite");
+    void loadSuite(flow?.id ?? null);
+  }, [flow?.id, loadSuite]);
+
+  const attachSkillToFlow = useCallback(
+    (skillName: string) => {
+      if (!flow) return;
+      const targetId =
+        selection?.kind === "node" && flow.nodes.find((n) => n.id === selection.id)?.type === "agent"
+          ? selection.id
+          : flow.nodes.find((n) => n.type === "agent")?.id;
+      if (!targetId) {
+        toast("Add an Agent node first to attach a skill.", true);
+        return;
+      }
+      change((f) => ({
+        ...f,
+        nodes: f.nodes.map((n) =>
+          n.id === targetId && n.type === "agent" && !n.data.skills.includes(skillName)
+            ? { ...n, data: { ...n.data, skills: [...n.data.skills, skillName] } }
+            : n
+        ),
+      }));
+      toast(`Attached skill "${skillName}"`);
+    },
+    [flow, selection, change, toast]
+  );
+
+  const allowServerInFlow = useCallback(
+    (serverName: string) => {
+      if (!flow) return;
+      const targetZoneId =
+        selection?.kind === "zone" ? selection.id : flow.zones[0]?.id;
+      if (!targetZoneId) {
+        toast("Create a Permission Bubble first to allow an MCP server.", true);
+        return;
+      }
+      change((f) => ({
+        ...f,
+        zones: f.zones.map((z) =>
+          z.id === targetZoneId && !z.permissions.mcpServers.includes(serverName)
+            ? { ...z, permissions: { ...z.permissions, mcpServers: [...z.permissions.mcpServers, serverName] } }
+            : z
+        ),
+      }));
+      toast(`Allowed MCP server "${serverName}" in bubble`);
+    },
+    [flow, selection, change, toast]
+  );
+
   const focusIssue = (i: Issue) => {
     if (i.nodeId) {
       setSelection({ kind: "node", id: i.nodeId });
@@ -489,6 +558,14 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
                 </div>
               )}
             </div>
+            <button type="button" className="btn btn--ghost" onClick={() => openSuite("overview")} title="zhann Suite Control Plane (X-Ray, Skill Doctor, Find My Skill, Switchboard, Blackbox)">
+              <Blocks size={14} /> Suite
+              {suite && (
+                <span className="count">
+                  {suite.summary.installedTools}/{suite.summary.totalTools}
+                </span>
+              )}
+            </button>
             <button type="button" className="btn btn--ghost" onClick={() => setDialog("compile")} disabled={!validation?.ok} title={validation?.ok ? "Generate native config" : "Fix errors first"}>
               <Code2 size={14} /> Compile
             </button>
@@ -554,17 +631,46 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
               flowingEdges={flowingEdges}
               edgeCounts={edgeCounts}
               fitKey={`${fitKey}:${runPayload ? "run" : "canvas"}`}
+              suite={suite}
             />
             {runPayload && <RunPanel bridge={bridge} payload={runPayload} onClose={() => setRunPayload(null)} onChanged={setRunPayload} toast={toast} />}
           </main>
 
-          <aside className="inspector">{validation && <Inspector flow={flow} selection={selection} validation={validation} capabilities={st.capabilities} onChange={change} onSelect={setSelection} onFocus={focusIssue} />}</aside>
+          <aside className="inspector">
+            {validation && (
+              <Inspector
+                flow={flow}
+                selection={selection}
+                validation={validation}
+                capabilities={st.capabilities}
+                suite={suite}
+                onChange={change}
+                onSelect={setSelection}
+                onFocus={focusIssue}
+                onOpenSuite={openSuite}
+              />
+            )}
+          </aside>
         </div>
       )}
 
-      {dialog === "compile" && flow && <CompileDialog bridge={bridge} flow={flow} capabilities={st.capabilities} onClose={() => setDialog(null)} toast={toast} />}
+      {dialog === "compile" && flow && <CompileDialog bridge={bridge} flow={flow} capabilities={st.capabilities} suite={suite} onClose={() => setDialog(null)} toast={toast} />}
       {dialog === "run" && flow && <RunDialog bridge={bridge} flow={flow} onClose={() => setDialog(null)} />}
       {dialog === "templates" && <TemplatesDialog templates={st.templates} onPick={(id) => void createFlow(id)} onBlank={() => void createFlow()} onClose={() => setDialog(null)} />}
+      {dialog === "suite" && suite && (
+        <SuiteDialog
+          bridge={bridge}
+          suite={suite}
+          flow={flow}
+          initialTab={suiteIntent.tab}
+          initialSkillMode={suiteIntent.skillMode}
+          onRefresh={() => loadSuite(flow?.id ?? null)}
+          onAttachSkill={attachSkillToFlow}
+          onAllowServer={allowServerInFlow}
+          onClose={() => setDialog(null)}
+          toast={toast}
+        />
+      )}
 
       <div className="toasts" aria-live="polite">
         {toasts.map((t) => (

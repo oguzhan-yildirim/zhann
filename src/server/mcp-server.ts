@@ -6,7 +6,7 @@ import { z } from "zod";
 import { TARGETS, type Target } from "../core/compile.js";
 import { ConductorError } from "../core/conductor.js";
 import { safeParseFlow } from "../shared/schema.js";
-import { Ops, VERSION, formatPacket, formatRun, resolveProjectDir } from "./ops.js";
+import { Ops, VERSION, formatPacket, formatRun, formatSuite, resolveProjectDir } from "./ops.js";
 
 /** Terminal agents that list every tool to the model and never render MCP Apps. */
 const NON_UI_CLIENTS = /\b(?:claude-code|codex|cursor|gemini-cli|opencode|aider|continue|cline|zed)\b/i;
@@ -381,6 +381,47 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     })
   );
 
+  // ------------------------------------------------------------ suite & replay (model)
+
+  server.registerTool(
+    "zhann_suite_status",
+    {
+      title: "zhann Suite status",
+      description:
+        "Inspect the unified 6-tool suite (zhann, mcp-xray, skill-doctor, find-my-skill, mcp-switchboard, agent-blackbox), discover configured MCP servers across all 5 hosts with cached X-Ray token metrics, audit local SKILL.md skills, and check host readiness for a flow.",
+      inputSchema: {
+        flowId: z.string().optional().describe("Optional flow id to check MCP server and skill readiness against"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true },
+    },
+    guard(async ({ flowId, projectDir }: { flowId?: string; projectDir?: string }) => {
+      const status = ops(projectDir).suiteStatus(flowId);
+      return ok(formatSuite(status), status);
+    })
+  );
+
+  server.registerTool(
+    "zhann_export_replay",
+    {
+      title: "Export redacted HTML replay",
+      description:
+        "Export a standalone, shareable, secret-and-PII-redacted HTML replay of a zhann run (Blackbox Replay Engine) containing the score trajectory, version snapshots, blind panel tables, and event timeline.",
+      inputSchema: {
+        runId: z.string(),
+        outPath: z.string().optional().describe("Relative output path inside the project (default: .zhann/runs/<runId>/replay.html)"),
+        projectDir: projectDirArg,
+      },
+    },
+    guard(async ({ runId, outPath, projectDir }: { runId: string; outPath?: string; projectDir?: string }) => {
+      const res = ops(projectDir).exportReplay(runId, outPath, false);
+      return ok(
+        `Exported standalone HTML replay to \`${res.path}\` (${(res.bytes / 1024).toFixed(1)} KB, ${res.versions} version(s), ${res.redactions} secret/PII item(s) scrubbed).`,
+        res
+      );
+    })
+  );
+
   // ------------------------------------------------------------ app-only
 
   appTool(
@@ -474,6 +515,40 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     )
   );
 
+  appTool(
+    "app_suite_status",
+    {
+      description: "Suite control plane discovery",
+      inputSchema: { flowId: z.string().optional(), projectDir: projectDirArg },
+      _meta: APP_ONLY,
+    },
+    guard(async ({ flowId, projectDir }: { flowId?: string; projectDir?: string }) => ok("suite", ops(projectDir).suiteStatus(flowId)))
+  );
+
+  appTool(
+    "app_search_skills",
+    {
+      description: "Search GitHub for SKILL.md repos (explicit user action)",
+      inputSchema: { query: z.string().min(1).max(120), limit: z.number().int().min(1).max(15).optional(), projectDir: projectDirArg },
+      _meta: APP_ONLY,
+    },
+    guard(async ({ query, limit, projectDir }: { query: string; limit?: number; projectDir?: string }) =>
+      ok("skills", { hits: await ops(projectDir).searchSkills(query, limit ?? 8) })
+    )
+  );
+
+  appTool(
+    "app_export_replay",
+    {
+      description: "Export redacted HTML replay of a run",
+      inputSchema: { runId: z.string(), outPath: z.string().optional(), projectDir: projectDirArg },
+      _meta: APP_ONLY,
+    },
+    guard(async ({ runId, outPath, projectDir }: { runId: string; outPath?: string; projectDir?: string }) =>
+      ok("replay", ops(projectDir).exportReplay(runId, outPath, true))
+    )
+  );
+
   return server;
 }
 
@@ -489,4 +564,7 @@ export const APP_TOOLS = [
   "app_decide",
   "app_stop_run",
   "app_artifact",
+  "app_suite_status",
+  "app_search_skills",
+  "app_export_replay",
 ] as const;

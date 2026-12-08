@@ -30,7 +30,7 @@ describe("schema", () => {
     const a = node(f, "a", "agent");
     expect(a.label).toBe("");
     expect(a.position).toEqual({ x: 0, y: 0 });
-    expect(a.data).toEqual({ role: "Worker", instructions: "", model: "inherit", capabilities: ["read", "write"], mcpServers: [] });
+    expect(a.data).toEqual({ role: "Worker", instructions: "", model: "inherit", capabilities: ["read", "write"], mcpServers: [], skills: [] });
     expect(node(f, "art", "artifact").data).toMatchObject({ kind: "any", minFiles: 1, snapshot: true, evidence: "" });
     const j = node(f, "j", "judge");
     expect(j.data).toMatchObject({ panel: 1, aggregate: "median", disagreement: 1.5, mode: "single", canon: [] });

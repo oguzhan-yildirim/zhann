@@ -102,6 +102,7 @@ export interface WorkPacket {
   model: ModelHint;
   capabilities: Capability[];
   mcpServers: string[];
+  skills: string[];
   permissions: Permissions;
   zone?: string;
   iteration: number;

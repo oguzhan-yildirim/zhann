@@ -56,6 +56,8 @@ export const AgentData = z.object({
   capabilities: z.array(z.enum(CAPABILITIES)).default(["read", "write"]),
   /** MCP servers this agent may use, by server name (e.g. "blender"). */
   mcpServers: z.array(z.string().max(80)).max(40).default([]),
+  /** Attached SKILL.md skill names (from local installs or Find My Skill). */
+  skills: z.array(z.string().max(120)).max(40).default([]),
 });
 
 export const ArtifactData = z.object({

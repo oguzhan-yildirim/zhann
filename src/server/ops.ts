@@ -10,9 +10,12 @@ import { Store, safeId } from "../core/store.js";
 import { blankFlow, getTemplate, listTemplates } from "../core/templates.js";
 import { validateFlow, type ValidationReport } from "../core/validate.js";
 import { renderFile, writeCompiled } from "../core/writer.js";
+import { exportRunReplay } from "../core/replay.js";
+import { scanSuite, searchRemoteSkills } from "../core/suite.js";
+import type { SuiteStatus } from "../shared/suite.js";
 import { isInside } from "../core/glob.js";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";
 
 const PROJECT_MARKERS = [".zhann", ".git", "package.json", "AGENTS.md", "GEMINI.md", "CLAUDE.md", ".agents", ".claude", ".cursor", "pyproject.toml", "Cargo.toml", "go.mod"];
 
@@ -175,6 +178,34 @@ export class Ops {
     }
     return { kind: "binary" as const, path: f.path, bytes: size };
   }
+
+  // ---------------------------------------------------------------- suite & replay
+
+  suiteStatus(flowId?: string, homeDir?: string): SuiteStatus {
+    let flow: Flow | null = null;
+    if (flowId) {
+      try {
+        flow = this.store.loadFlow(flowId);
+      } catch {
+        flow = null;
+      }
+    }
+    return scanSuite({ projectDir: this.store.projectDir, homeDir, flow, version: VERSION });
+  }
+
+  exportReplay(runId: string, outPath?: string, includeHtml = false) {
+    const { run, flow } = this.conductor.load(runId);
+    const res = exportRunReplay(this.store.projectDir, flow, run, outPath);
+    if (!includeHtml) {
+      const { html: _omit, ...meta } = res;
+      return meta;
+    }
+    return res;
+  }
+
+  searchSkills(query: string, limit = 8) {
+    return searchRemoteSkills(query, limit);
+  }
 }
 
 // ---------------------------------------------------------------- formatting for models
@@ -190,6 +221,7 @@ export function formatPacket(p: StepPacket): string {
         L.push("");
       }
       if (p.instructions) L.push("**Instructions:**", p.instructions, "");
+      if (p.skills.length) L.push(`**Attached skills:** ${p.skills.map((s) => `\`${s}\``).join(", ")}`, "");
       const fb = feedbackText(p.feedback);
       if (fb) L.push("**Feedback:**", fb, "");
       if (p.expectedEvidence.length) {
@@ -245,5 +277,33 @@ export function formatRun(run: RunState): string {
     L.push("", "| v | score | flags |", "| --- | --- | --- |");
     for (const v of scored.slice(-15)) L.push(`| ${v.n} | ${v.score} | ${v.flags.join(", ")} |`);
   }
+  return L.join("\n");
+}
+
+export function formatSuite(s: SuiteStatus): string {
+  const L: string[] = [];
+  L.push(`## zhann Suite Control Plane · ${s.summary.installedTools}/${s.summary.totalTools} tools installed`);
+  L.push("");
+  L.push("### Suite tools");
+  for (const t of s.tools) {
+    L.push(`- **${t.name}**: ${t.installed ? `installed${t.version ? ` (v${t.version})` : ""}` : `not installed (\`${t.installCommand}\`)`} — ${t.roleInZhann}`);
+  }
+  L.push("");
+  L.push(
+    `### MCP X-Ray Lens (${s.summary.mcpServerCount} servers discovered${s.summary.totalKnownMcpTokens ? `, ${s.summary.totalKnownMcpTokens.toLocaleString()} cached tok/turn` : ""})`
+  );
+  if (s.mcpServers.length) {
+    for (const m of s.mcpServers.slice(0, 15)) {
+      const xr = m.xray ? ` · ${m.xray.estimatedTokens.toLocaleString()} tok (${m.xray.toolCount} tools${m.xray.alerts ? `, ${m.xray.alerts} alert(s)` : ""})` : "";
+      const warn = m.warnings.length ? ` · ⚠ ${m.warnings.join("; ")}` : "";
+      L.push(`- \`${m.name}\` [${m.hosts.join(", ")}] (${m.transport})${xr}${warn}`);
+    }
+  } else {
+    L.push("- No MCP servers configured locally yet.");
+  }
+  L.push("");
+  L.push(`### Skill Doctor Lens (${s.summary.skillCount} skills · ~${s.summary.skillTokens.toLocaleString()} tok · ${s.summary.skillWarnings} warning(s))`);
+  if (s.summary.missingFlowServers.length) L.push(`- Missing MCP servers required by flow: ${s.summary.missingFlowServers.map((x) => `\`${x}\``).join(", ")}`);
+  if (s.summary.missingFlowSkills.length) L.push(`- Missing skills attached to flow: ${s.summary.missingFlowSkills.map((x) => `\`${x}\``).join(", ")}`);
   return L.join("\n");
 }

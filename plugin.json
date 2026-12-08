@@ -1,7 +1,7 @@
 {
   "name": "zhann",
   "displayName": "zhann",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Design agent workflows on a visual canvas: permission bubbles, blind judges, score gates with plateau and regression checks, and human checkpoints. Compiles to Claude Code, Codex, Cursor, Antigravity, and Gemini CLI.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

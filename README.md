@@ -50,7 +50,8 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 - **Six crisp blocks:** `Brief` · `Agent` · `Evidence` · `Blind judge` · `Gate` · `Human`
 - **Permission bubbles:** Wrap any agent in an organic visual bubble to declare exactly which paths it may write, which shell commands or hosts it may touch, git commit/push limits, and which MCP servers it may call. Drag a node into or out of a bubble to change its permissions.
 - **Explicit context walls:** Every wire declares what crosses it — `full context`, `evidence only` (dashed teal), or `verdict only` (dotted amber). The validator refuses any graph that leaks conversation history into a judge or creates an unguarded loop.
-- **Live run drawer & version viewer:** Watch the score trajectory climb against the gate threshold and anchor, spot regressions and plateaus instantly, click any version to inspect its snapshotted images/diffs side-by-side with each judge's sub-scores, and approve or send back directly.
+- **Live run drawer, version viewer & Blackbox HTML replay:** Watch the score trajectory climb against the gate threshold and anchor, spot regressions and plateaus instantly, inspect snapshotted images/diffs side-by-side with judge sub-scores, approve or send back directly, and export a **secret-redacted standalone HTML replay** in one click.
+- **Unified Suite Control Plane (`Suite` button):** Integrates the 5 sibling tools organically into the canvas — **MCP X-Ray** token/security posture on Permission Bubbles, **Skill Doctor** & **Find My Skill** `SKILL.md` attachments and hygiene checks on Agent nodes, **MCP Switchboard** 5-host readiness inside the Compile Dialog, and **Agent Blackbox** redacted HTML replays in the Run Panel.
 
 ---
 
@@ -105,6 +106,12 @@ npx zhann validate reference-to-3d
 # Preview or write native configs for all 5 platforms
 npx zhann compile reference-to-3d --target all
 npx zhann compile reference-to-3d --target claude --write
+
+# Inspect the 6-tool Suite Control Plane (MCP X-Ray, Skill Doctor, Host Sync)
+npx zhann suite reference-to-3d
+
+# Export a secret-redacted standalone HTML replay of any run
+npx zhann replay <runId>
 ```
 
 ### 3. Built-in templates
@@ -153,6 +160,8 @@ Or in `.mcp.json` / `.cursor/mcp.json` / `.gemini/settings.json`:
 | `zhann_submit_verdict` | Record one blind judge verdict bound to `versionHash`, aggregate panel, evaluate gate |
 | `zhann_run_judges` | Execute the judge panel in separate OS processes via `ZHANN_JUDGE_CMD` |
 | `zhann_get_run` / `zhann_stop_run` | Inspect score history or stop a run while preserving the best version |
+| `zhann_suite_status` | Inspect the 6-tool suite, MCP X-Ray token/security lens, Skill Doctor hygiene, and 5-host readiness |
+| `zhann_export_replay` | Export a secret-and-PII-redacted standalone HTML replay of a run |
 
 Human checkpoints (`zhann approve <runId> <nodeId>` / `zhann revise <runId> <nodeId> --note "..."` or the Studio UI decision card) are intentionally excluded from terminal model tool lists.
 
@@ -163,7 +172,7 @@ Human checkpoints (`zhann approve <runId> <nodeId>` / `zhann revise <runId> <nod
 - **Zero telemetry, zero cloud calls, zero API keys.** Everything lives locally under `<project>/.zhann/`.
 - **Strict localhost Studio:** binds only to `127.0.0.1`, validates `Host` and `Origin` (blocking DNS rebinding), requires a per-session random token, and restricts `/api/call` to the `app_*` allowlist.
 - **Project boundary enforcement:** `resolveProjectDir` rejects `/` and `$HOME` and requires a real project marker (`.git`, `package.json`, `AGENTS.md`, `.zhann`, etc.). Set `ZHANN_LOCK_PROJECT=1` to pin every call strictly to one folder.
-- **Verified with 187 automated tests** covering schema/validation, scoring math, full conductor lifecycles, all 5 compilers, safe JSON/marker writers, project boundaries, MCP protocol E2E, HTTP bridge security, and the compiled CLI.
+- **Verified with 192 automated tests** covering schema/validation, scoring math, full conductor lifecycles, all 5 compilers, safe JSON/marker writers, Suite discovery, Blackbox replay redaction, project boundaries, MCP protocol E2E, HTTP bridge security, and the compiled CLI.
 
 See [SECURITY.md](SECURITY.md) for the full threat model.
 
