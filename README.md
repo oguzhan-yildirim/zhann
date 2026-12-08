@@ -1,0 +1,183 @@
+<div align="center">
+  <img src="assets/logo.svg" alt="zhann logo" width="84" height="84" />
+  <h1>zhann</h1>
+  <p><strong>Design multi-agent workflows on a visual canvas. Let a blind jury decide when it ships.</strong></p>
+  <p>
+    Permission bubbles · Blind judges · Score gates with plateau &amp; regression detection · Human-only checkpoints<br/>
+    Compiles to <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong>, and <strong>Gemini CLI</strong> — zero API keys, zero telemetry.
+  </p>
+
+  <p>
+    <a href="https://github.com/oguzhan-yildirim/zhann/actions/workflows/ci.yml"><img src="https://github.com/oguzhan-yildirim/zhann/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="https://github.com/oguzhan-yildirim/zhann/releases"><img src="https://img.shields.io/github/v/release/oguzhan-yildirim/zhann?color=9b8cff&label=release" alt="Release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3dd6c4" alt="MIT License" /></a>
+    <a href="https://github.com/sponsors/oguzhan-yildirim"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ff6b8b?logo=githubsponsors&logoColor=white" alt="Sponsor" /></a>
+  </p>
+</div>
+
+<br/>
+
+<p align="center">
+  <img src="assets/preview.svg" alt="zhann Studio visual canvas, permission bubble, blind judge, score gate and live run panel" width="100%" />
+</p>
+
+---
+
+## Why zhann exists
+
+Most visual agent builders ship their own LLM runtime and ask for API keys. They turn your coding agent into a second-class citizen.
+
+**zhann** was born from a real production problem: modeling a game arena from concept art in Blender. The first attempts looked terrible — the same agent that built the model kept grading its own work and calling it "good enough." The breakthrough came from spawning a **fresh, zero-context critic** that only saw the renders and reference art, calibrated against a real benchmark (`8.8/10`), looping until it cleared `8.5/10`. It took **67 iterations**, and along the way exposed every failure mode of agent loops:
+
+| Failure mode in real runs | First-class feature in zhann |
+| --- | --- |
+| The builder grades its own output and flatters itself | **Blind wall (`evidence only` wire)** — judges never see the conversation, worker notes, or prior scores |
+| One critic scores the same version `7.8` then `8.9` | **Multi-judge panel** (`×3`, `×5`) with median/mean/min aggregation and disagreement alarms |
+| Scores drift between runs | **Calibration anchor** — give the jury one concrete reference piece with a known score |
+| Critics penalize deliberate project constraints | **Canon vs. rubric** — fixed requirements are separated so judges grade execution, not existence |
+| Version 64 breaks what worked in version 63 | **Snapshot every version + regression detector** — keeps the best and tells the worker which version to restore |
+| Forty revisions spin between `6.8` and `7.6` | **Plateau detector** — escalates to a human when `N` iterations gain less than `ε` |
+| Worker quietly skips checks or resubmits old files | **Conductor owns state** — hashes evidence with SHA-256 and rejects missing, unchanged, or recycled bytes |
+| Batch outputs devolve into copy-paste templates | **Series audit mode** — judges an entire batch together to catch repetition |
+| An agent approves its own checkpoint | **Human-only gates** — `app_decide` is gated off on terminal hosts; only a person can approve or send back |
+
+---
+
+## What makes the canvas different
+
+Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
+
+- **Six crisp blocks:** `Brief` · `Agent` · `Evidence` · `Blind judge` · `Gate` · `Human`
+- **Permission bubbles:** Wrap any agent in an organic visual bubble to declare exactly which paths it may write, which shell commands or hosts it may touch, git commit/push limits, and which MCP servers it may call. Drag a node into or out of a bubble to change its permissions.
+- **Explicit context walls:** Every wire declares what crosses it — `full context`, `evidence only` (dashed teal), or `verdict only` (dotted amber). The validator refuses any graph that leaks conversation history into a judge or creates an unguarded loop.
+- **Live run drawer & version viewer:** Watch the score trajectory climb against the gate threshold and anchor, spot regressions and plateaus instantly, click any version to inspect its snapshotted images/diffs side-by-side with each judge's sub-scores, and approve or send back directly.
+
+---
+
+## One canvas, five platforms
+
+`zhann` uses **your existing AI coding agent** — no duplicate runtime, no extra API keys. Draw once, compile to native files (JSON files are merged safely; `AGENTS.md`/`GEMINI.md` sections update cleanly between markers):
+
+| Platform | Generated files | Blind judges | Agent tool limits | Canvas |
+| --- | --- | --- | --- | --- |
+| **Claude Code** | `.claude/agents/*.md`, `.claude/commands/zhann-*.md`, `.claude/settings.json`, `.mcp.json` | Native sub-agents | Native `tools:` + allow/deny | Browser (`zhann studio`) |
+| **Antigravity** | `.agents/plugins/zhann/` (`plugin.json`, `mcp_config.json`, `skills/zhann-*/SKILL.md`) | Native sub-agents | Native sub-agent flags | Inline MCP App (`+ → zhann`) |
+| **Codex** | `AGENTS.md` (marked section), `.zhann/out/codex/config.toml`, custom prompt | External runner (`ZHANN_JUDGE_CMD`) | Sandbox mode | Browser (`zhann studio`) |
+| **Cursor** | `.cursor/rules/zhann-*.mdc`, `.cursor/mcp.json` | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
+| **Gemini CLI** | `GEMINI.md` (marked section), `.gemini/commands/zhann/*.toml`, `.gemini/settings.json` | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
+
+> **Honest fallback:** Hosts without isolated sub-agents never fake blindness in the same chat. Set `ZHANN_JUDGE_CMD` (for example `claude -p`, `codex exec --sandbox read-only -`, or `gemini -p`) and `zhann_run_judges` runs each judge in its own clean process.
+
+---
+
+## Quickstart
+
+Requires **Node.js >= 20**.
+
+### 1. From source (local install / Antigravity plugin)
+
+```bash
+git clone https://github.com/oguzhan-yildirim/zhann.git
+cd zhann
+npm ci
+npm run build
+npm test
+```
+
+Install directly into **Antigravity** (adds **zhann** to your side pane `+` menu and sidebar immediately):
+
+```bash
+npm run install:antigravity
+```
+
+### 2. Design & compile a flow in any project
+
+```bash
+# Create a flow from a built-in template
+npx zhann init --template reference-to-3d
+
+# Open the visual canvas in your browser (127.0.0.1, token-authenticated)
+npx zhann studio reference-to-3d
+
+# Validate blind walls, loops, and permissions
+npx zhann validate reference-to-3d
+
+# Preview or write native configs for all 5 platforms
+npx zhann compile reference-to-3d --target all
+npx zhann compile reference-to-3d --target claude --write
+```
+
+### 3. Built-in templates
+
+Run `zhann templates` to list all four ready-to-edit shapes:
+
+- **`reference-to-3d`** — Concept art in, game-ready asset out; 4-angle render snapshots, 3 blind art directors, calibration anchor, ship at `8.5`.
+- **`code-change-review`** — Implementer plus 3 blind PR reviewers who only see the diff and raw test output; merge at `8.0`.
+- **`series-audit`** — Batch production audited all at once to catch copy-paste templates across a set.
+- **`research-fact-check`** — Sourced report checked by a blind fact-checker who never saw the drafting thread.
+
+---
+
+## MCP server setup
+
+Add **zhann** as a standard stdio MCP server:
+
+```bash
+# Claude Code
+claude mcp add zhann -- npx -y zhann --stdio
+```
+
+Or in `.mcp.json` / `.cursor/mcp.json` / `.gemini/settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "zhann": {
+      "command": "npx",
+      "args": ["-y", "zhann", "--stdio"]
+    }
+  }
+}
+```
+
+### Exposed MCP tools
+
+| Tool | Purpose |
+| --- | --- |
+| `zhann_open_studio` | Opens the interactive MCP App canvas (or directs terminal hosts to `npx zhann studio`) |
+| `zhann_list_flows` / `zhann_create_flow` / `zhann_get_flow` / `zhann_save_flow` | Manage `.zhann/flows/*.zhann.json` graphs |
+| `zhann_validate_flow` | Lint blind-judge leaks, unguarded loops, privileged judges, missing anchors, and bubble mismatches |
+| `zhann_compile_flow` | Preview or write native files for any subset of the 5 platforms |
+| `zhann_start_run` / `zhann_next_step` | Start or resume a conductor-owned run |
+| `zhann_submit_work` | Collect declared evidence globs, verify SHA-256 freshness, snapshot files, advance to judge |
+| `zhann_submit_verdict` | Record one blind judge verdict bound to `versionHash`, aggregate panel, evaluate gate |
+| `zhann_run_judges` | Execute the judge panel in separate OS processes via `ZHANN_JUDGE_CMD` |
+| `zhann_get_run` / `zhann_stop_run` | Inspect score history or stop a run while preserving the best version |
+
+Human checkpoints (`zhann approve <runId> <nodeId>` / `zhann revise <runId> <nodeId> --note "..."` or the Studio UI decision card) are intentionally excluded from terminal model tool lists.
+
+---
+
+## Security & zero telemetry
+
+- **Zero telemetry, zero cloud calls, zero API keys.** Everything lives locally under `<project>/.zhann/`.
+- **Strict localhost Studio:** binds only to `127.0.0.1`, validates `Host` and `Origin` (blocking DNS rebinding), requires a per-session random token, and restricts `/api/call` to the `app_*` allowlist.
+- **Project boundary enforcement:** `resolveProjectDir` rejects `/` and `$HOME` and requires a real project marker (`.git`, `package.json`, `AGENTS.md`, `.zhann`, etc.). Set `ZHANN_LOCK_PROJECT=1` to pin every call strictly to one folder.
+- **Verified with 187 automated tests** covering schema/validation, scoring math, full conductor lifecycles, all 5 compilers, safe JSON/marker writers, project boundaries, MCP protocol E2E, HTTP bridge security, and the compiled CLI.
+
+See [SECURITY.md](SECURITY.md) for the full threat model.
+
+---
+
+## Support & Creator
+
+Built by **[Oğuzhan Yıldırım](https://oguzhan-yildirim.github.io)** as part of an open-source MCP & AI-agent tooling suite ([MCP X-Ray](https://github.com/oguzhan-yildirim/mcp-xray) · [Skill Doctor](https://github.com/oguzhan-yildirim/skill-doctor) · [Agent Blackbox](https://github.com/oguzhan-yildirim/agent-blackbox) · [Find My Skill](https://github.com/oguzhan-yildirim/find-my-skill) · [MCP Switchboard](https://github.com/oguzhan-yildirim/mcp-switchboard)).
+
+**zhann** is MIT-licensed and free forever. If it saves you hours of blind-review loops or helps your team ship cleaner work, you can support ongoing development:
+
+- [Sponsor on GitHub](https://github.com/sponsors/oguzhan-yildirim)
+- [Portfolio & projects](https://oguzhan-yildirim.github.io)
+
+---
+
+<p align="center"><sub>MIT © 2026 Oğuzhan Yıldırım</sub></p>

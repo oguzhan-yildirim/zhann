@@ -1,0 +1,18 @@
+{
+  "name": "zhann",
+  "displayName": "zhann",
+  "version": "1.0.0",
+  "description": "Design agent workflows on a visual canvas: permission bubbles, blind judges, score gates with plateau and regression checks, and human checkpoints. Compiles to Claude Code, Codex, Cursor, Antigravity, and Gemini CLI.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open zhann Studio and create a reference-to-3d blind jury workflow",
+    "Design a code review flow with a 3-judge blind panel and an 8.0 merge gate in zhann",
+    "Validate and compile my zhann workflow for Claude Code, Codex, Cursor, Antigravity, and Gemini CLI"
+  ],
+  "author": {
+    "name": "Oğuzhan Yıldırım",
+    "url": "https://github.com/oguzhan-yildirim"
+  },
+  "homepage": "https://github.com/oguzhan-yildirim/zhann",
+  "repository": "https://github.com/oguzhan-yildirim/zhann.git"
+}

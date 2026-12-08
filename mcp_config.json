@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "zhann": {
+      "command": "bash",
+      "args": [
+        "${PLUGIN_ROOT}/bin/zhann",
+        "--data-dir=${PLUGIN_DATA}"
+      ]
+    }
+  }
+}
