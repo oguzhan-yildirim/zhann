@@ -12,6 +12,7 @@
     <a href="https://www.npmjs.com/package/zhann"><img src="https://img.shields.io/npm/v/zhann?color=9b8cff&label=npm" alt="npm" /></a>
     <a href="https://github.com/oguzhan-yildirim/zhann/releases"><img src="https://img.shields.io/github/v/release/oguzhan-yildirim/zhann?color=7c8cff&label=release" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3dd6c4" alt="MIT License" /></a>
+    <a href="https://glama.ai/mcp/servers/oguzhan-yildirim/zhann"><img src="https://glama.ai/mcp/servers/oguzhan-yildirim/zhann/badges/score.svg" alt="zhann MCP server on Glama" /></a>
     <a href="https://github.com/sponsors/oguzhan-yildirim"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ff6b8b?logo=githubsponsors&logoColor=white" alt="Sponsor" /></a>
   </p>
 </div>
