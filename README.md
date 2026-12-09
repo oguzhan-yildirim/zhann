@@ -28,7 +28,7 @@
 
 Most visual agent builders ship their own LLM runtime and ask for API keys. They turn your coding agent into a second-class citizen.
 
-**zhann** was born from a real production problem: modeling a game arena from concept art in Blender. The first attempts looked terrible — the same agent that built the model kept grading its own work and calling it "good enough." The breakthrough came from spawning a **fresh, zero-context critic** that only saw the renders and reference art, calibrated against a real benchmark (`8.8/10`), looping until it cleared `8.5/10`. It took **67 iterations**, and along the way exposed every failure mode of agent loops:
+**zhann** was born from a real production problem: modeling a game arena from concept art in Blender. The first attempts looked terrible — the same agent that built the model kept grading its own work and calling it "good enough." The breakthrough came from spawning a **fresh, zero-context critic** that only saw the renders and reference art, calibrated against a real benchmark (`8.8/10`), looping until it cleared `8.5/10`. It took **67 iterations**, and along the way exposed every failure mode of agent loops ([read the full 67-revision story on X](https://x.com/claudenciaga/article/2130545147335020750)):
 
 | Failure mode in real runs | First-class feature in zhann |
 | --- | --- |
@@ -74,9 +74,32 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 
 ## Quickstart
 
-Requires **Node.js >= 20**.
+Requires **Node.js >= 20**. Live on npm (`zhann@1.1.0`) — zero API keys required.
 
-### 1. From source (local install / Antigravity plugin)
+### 1. Instant try in any project (via `npx`)
+
+```bash
+# Create a flow from a built-in template
+npx -y zhann init --template reference-to-3d
+
+# Open the visual canvas in your browser (127.0.0.1, token-authenticated)
+npx -y zhann studio reference-to-3d
+
+# Validate blind walls, loops, and permissions
+npx -y zhann validate reference-to-3d
+
+# Preview or write native configs for all 5 platforms
+npx -y zhann compile reference-to-3d --target all
+npx -y zhann compile reference-to-3d --target claude --write
+
+# Inspect the 6-tool Suite Control Plane (MCP X-Ray, Skill Doctor, Host Sync)
+npx -y zhann suite reference-to-3d
+
+# Export a secret-redacted standalone HTML replay of any run
+npx -y zhann replay <runId>
+```
+
+### 2. From source / Antigravity plugin install
 
 ```bash
 git clone https://github.com/oguzhan-yildirim/zhann.git
@@ -90,29 +113,6 @@ Install directly into **Antigravity** (adds **zhann** to your side pane `+` menu
 
 ```bash
 npm run install:antigravity
-```
-
-### 2. Design & compile a flow in any project
-
-```bash
-# Create a flow from a built-in template
-npx zhann init --template reference-to-3d
-
-# Open the visual canvas in your browser (127.0.0.1, token-authenticated)
-npx zhann studio reference-to-3d
-
-# Validate blind walls, loops, and permissions
-npx zhann validate reference-to-3d
-
-# Preview or write native configs for all 5 platforms
-npx zhann compile reference-to-3d --target all
-npx zhann compile reference-to-3d --target claude --write
-
-# Inspect the 6-tool Suite Control Plane (MCP X-Ray, Skill Doctor, Host Sync)
-npx zhann suite reference-to-3d
-
-# Export a secret-redacted standalone HTML replay of any run
-npx zhann replay <runId>
 ```
 
 ### 3. Built-in templates
