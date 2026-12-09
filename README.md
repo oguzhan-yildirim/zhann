@@ -9,7 +9,8 @@
 
   <p>
     <a href="https://github.com/oguzhan-yildirim/zhann/actions/workflows/ci.yml"><img src="https://github.com/oguzhan-yildirim/zhann/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-    <a href="https://github.com/oguzhan-yildirim/zhann/releases"><img src="https://img.shields.io/github/v/release/oguzhan-yildirim/zhann?color=9b8cff&label=release" alt="Release" /></a>
+    <a href="https://www.npmjs.com/package/zhann"><img src="https://img.shields.io/npm/v/zhann?color=9b8cff&label=npm" alt="npm" /></a>
+    <a href="https://github.com/oguzhan-yildirim/zhann/releases"><img src="https://img.shields.io/github/v/release/oguzhan-yildirim/zhann?color=7c8cff&label=release" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3dd6c4" alt="MIT License" /></a>
     <a href="https://github.com/sponsors/oguzhan-yildirim"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ff6b8b?logo=githubsponsors&logoColor=white" alt="Sponsor" /></a>
   </p>
