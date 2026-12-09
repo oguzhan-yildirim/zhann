@@ -238,7 +238,10 @@ describe("Blackbox Replay Engine (redactText & exportRunReplay)", () => {
     const server = createZhannServer({ projectDir: proj, appHtmlPath: htmlPath });
     const [ct, st] = InMemoryTransport.createLinkedPair();
     await server.connect(st);
-    const client = new Client({ name: "zhann-test-suite", version: "1.0.0" });
+    const client = new Client(
+      { name: "zhann-test-suite", version: "1.0.0" },
+      { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } } as Record<string, unknown> }
+    );
     await client.connect(ct);
 
     try {

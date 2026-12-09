@@ -546,7 +546,7 @@ export function scanSuite(opts: SuiteScanOptions): SuiteStatus {
         repoUrl: item.repoUrl,
         installCommand: item.installCommand,
         installed: true,
-        version: plugin?.version ?? opts.version ?? "1.1.0",
+        version: plugin?.version ?? opts.version ?? "1.1.1",
         installSource: plugin ? "antigravity-plugin" : "current",
         pluginPath: plugin?.dir,
       };
@@ -648,7 +648,7 @@ export async function searchRemoteSkills(query: string, limit = 8): Promise<Remo
   const encoded = encodeURIComponent(`${q} SKILL.md in:name,description,readme`);
   const url = `https://api.github.com/search/repositories?q=${encoded}&sort=stars&order=desc&per_page=${Math.min(15, Math.max(1, limit))}`;
   const res = await fetch(url, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "zhann-suite/1.1.0" },
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "zhann-suite/1.1.1" },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) {

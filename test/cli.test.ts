@@ -35,8 +35,8 @@ describe("zhann CLI (dist/server.js)", () => {
 
   it("--version and -v print the version", () => {
     const dir = project();
-    expect(cli(["--version"], dir)).toMatchObject({ code: 0, stdout: "1.1.0\n" });
-    expect(cli(["-v"], dir).stdout.trim()).toBe("1.1.0");
+    expect(cli(["--version"], dir)).toMatchObject({ code: 0, stdout: "1.1.1\n" });
+    expect(cli(["-v"], dir).stdout.trim()).toBe("1.1.1");
   });
 
   it("--help prints usage", () => {

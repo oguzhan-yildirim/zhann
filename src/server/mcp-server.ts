@@ -8,8 +8,8 @@ import { ConductorError } from "../core/conductor.js";
 import { safeParseFlow } from "../shared/schema.js";
 import { Ops, VERSION, formatPacket, formatRun, formatSuite, resolveProjectDir } from "./ops.js";
 
-/** Terminal agents that list every tool to the model and never render MCP Apps. */
-const NON_UI_CLIENTS = /\b(?:claude-code|codex|cursor|gemini-cli|opencode|aider|continue|cline|zed)\b/i;
+/** Known MCP App UI hosts whose client name may predate explicit extension capability advertisement. */
+const UI_CLIENTS = /\b(?:antigravity|zhann-studio)\b/i;
 
 export const APP_URI = "ui://zhann/studio.html";
 export const APP_MIME_TYPE = "text/html;profile=mcp-app";
@@ -71,15 +71,19 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   const ops = (dir?: string) => new Ops(resolveProjectDir(dir, options.projectDir));
   const appTools: RegisteredTool[] = [];
 
-  // App-only tools are hidden from the model by hosts that render MCP Apps. Hosts that do not
-  // (terminal agents) would show them to the model, including the human-only app_decide. Turn
-  // them off there; the standalone Studio talks to its own in-process server instead.
+  // App-only Studio UI bridge tools (including human-only app_decide) are default-deny:
+  // enabled only when the client advertises MCP Apps UI support (io.modelcontextprotocol/ui),
+  // matches a known MCP App host (Antigravity / zhann-studio), or sets ZHANN_FORCE_APP_TOOLS=1.
+  // Headless and terminal MCP clients (Claude Code, Codex, Cursor, Windsurf, Cline, Glama, etc.)
+  // receive only the 16 zhann_* conductor tools — preventing app_decide exposure and cutting
+  // per-turn tool schema token overhead.
   server.server.oninitialized = () => {
     if (process.env.ZHANN_FORCE_APP_TOOLS === "1") return;
     const caps = server.server.getClientCapabilities();
     if (getUiCapability(caps)) return;
     const name = server.server.getClientVersion()?.name ?? "";
-    if (NON_UI_CLIENTS.test(name)) for (const t of appTools) t.disable();
+    if (UI_CLIENTS.test(name)) return;
+    for (const t of appTools) t.disable();
   };
   const appTool = ((...args: unknown[]) => {
     const t = (server.registerTool as (...a: unknown[]) => RegisteredTool)(...args);
@@ -106,14 +110,15 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   server.registerTool(
     "zhann_open_studio",
     {
-      title: "zhann Studio",
+      title: "Open zhann Studio",
       description:
-        "Open the zhann visual canvas. Design agent flows as a bubble diagram: agents inside permission bubbles, blind judges that only see evidence, score gates with plateau and regression detection, and human checkpoints. Also shows live runs with score history and every version's evidence.",
+        "Open the interactive zhann Studio visual canvas for designing multi-agent bubble diagrams (Permission Bubbles, blind judges, score gates, human checkpoints) and inspecting live runs. Use when the user wants visual editing or inspection; use zhann_list_flows or zhann_get_run instead for headless text queries.",
       inputSchema: {
-        flowId: z.string().optional().describe("Flow to open"),
-        runId: z.string().optional().describe("Run to show in the run panel"),
+        flowId: z.string().optional().describe("Optional flow id to load immediately in the canvas"),
+        runId: z.string().optional().describe("Optional run id to open in the live Run Panel"),
         projectDir: projectDirArg,
       },
+      annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: PANE_META,
     },
     guard(async ({ flowId, runId, projectDir }: { flowId?: string; runId?: string; projectDir?: string }) => {
@@ -132,9 +137,10 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     "zhann_list_flows",
     {
       title: "List zhann flows",
-      description: "List the flows saved in this project and the built-in templates.",
+      description:
+        "List summary metadata for all saved flows under .zhann/flows/ and all built-in starter templates. Use this first to discover flow and template ids; call zhann_get_flow to read a specific flow's full graph JSON.",
       inputSchema: { projectDir: projectDirArg },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     guard(async ({ projectDir }: { projectDir?: string }) => {
       const st = ops(projectDir).state();
@@ -153,13 +159,15 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     "zhann_create_flow",
     {
       title: "Create a zhann flow",
-      description: "Create a flow from a template (reference-to-3d, code-change-review, series-audit, research-fact-check) or a blank one.",
+      description:
+        "Scaffold and save a new flow file under .zhann/flows/ from a built-in template (reference-to-3d, code-change-review, series-audit, research-fact-check) or a blank starter. Use zhann_save_flow instead when supplying a complete custom flow JSON object.",
       inputSchema: {
-        template: z.string().optional(),
-        id: z.string().optional().describe("Flow id (lowercase, - and _)"),
-        name: z.string().optional(),
+        template: z.string().optional().describe("Built-in template id: reference-to-3d, code-change-review, series-audit, or research-fact-check (omit for blank)"),
+        id: z.string().optional().describe("Custom flow file id using lowercase letters, digits, hyphens, and underscores"),
+        name: z.string().optional().describe("Human-readable display name for the new flow"),
         projectDir: projectDirArg,
       },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     guard(async ({ template, id, name, projectDir }: { template?: string; id?: string; name?: string; projectDir?: string }) => {
       const res = ops(projectDir).createFlow({ template, id, name });
@@ -171,9 +179,13 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     "zhann_get_flow",
     {
       title: "Read a zhann flow",
-      description: "Return a flow's JSON and its validation report.",
-      inputSchema: { flowId: z.string(), projectDir: projectDirArg },
-      annotations: { readOnlyHint: true },
+      description:
+        "Read a saved flow's complete graph JSON (nodes, edges, permission bubbles) along with its current validation summary. Use zhann_validate_flow when you only need lint diagnostics without the full graph payload.",
+      inputSchema: {
+        flowId: z.string().describe("Flow id (from zhann_list_flows) to read"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     guard(async ({ flowId, projectDir }: { flowId: string; projectDir?: string }) => {
       const res = ops(projectDir).getFlow(flowId);
@@ -186,8 +198,12 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     {
       title: "Save a zhann flow",
       description:
-        "Create or replace a flow from JSON (zhann format 1). Nodes: brief, agent, artifact, judge, gate, human. Edges carry a context policy: full, artifact (only evidence files), verdict (only scores and fixes). Judges may only receive artifact edges from artifact nodes. Gates output pass/retry/escalate; human nodes output approve/revise.",
-      inputSchema: { flow: z.record(z.string(), z.unknown()).describe("The full flow object"), projectDir: projectDirArg },
+        "Create or overwrite a flow JSON file (zhann schema v1) after schema parsing and static validation. Nodes: brief, agent, artifact, judge, gate, human; edges carry context policy (full, artifact, verdict) with strict blind walls into judge nodes. Use zhann_create_flow to scaffold from built-in templates.",
+      inputSchema: {
+        flow: z.record(z.string(), z.unknown()).describe("Complete zhann flow v1 object containing id, name, nodes, edges, and optional zones"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     guard(async ({ flow, projectDir }: { flow: Record<string, unknown>; projectDir?: string }) => {
       const res = ops(projectDir).saveFlow(flow);
@@ -200,9 +216,13 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     "zhann_validate_flow",
     {
       title: "Validate a zhann flow",
-      description: "Lint a flow: blind-judge leaks, unguarded loops, privileged judges, missing anchors, permission mismatches.",
-      inputSchema: { flowId: z.string(), projectDir: projectDirArg },
-      annotations: { readOnlyHint: true },
+      description:
+        "Run read-only static lint checks on a saved flow to detect blind-judge context leaks, unguarded loops, privileged judges, missing calibration anchors, and Permission Bubble mismatches. Call before zhann_compile_flow or zhann_start_run.",
+      inputSchema: {
+        flowId: z.string().describe("Flow id to validate"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     guard(async ({ flowId, projectDir }: { flowId: string; projectDir?: string }) => {
       const { validation } = ops(projectDir).getFlow(flowId);
@@ -219,13 +239,14 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     {
       title: "Compile a zhann flow",
       description:
-        "Compile a flow into native config for Claude Code, Codex, Cursor, Antigravity and Gemini CLI: sub-agents, permission rules, playbooks and MCP registration. Previews by default; set write=true to write the files (JSON files are merged, AGENTS.md/GEMINI.md sections are replaced between markers).",
+        "Compile a validated flow into native config files for Claude Code, Codex, Cursor, Antigravity, and Gemini CLI (sub-agents, permission rules, playbooks, and MCP registration). Previews file diffs by default; pass write=true to apply non-destructive JSON merges and marker-scoped Markdown updates.",
       inputSchema: {
-        flowId: z.string(),
-        targets: z.array(TargetEnum).optional().describe("Default: all five"),
-        write: z.boolean().optional(),
+        flowId: z.string().describe("Validated flow id to compile"),
+        targets: z.array(TargetEnum).optional().describe("Subset of targets to compile: claude, codex, cursor, antigravity, gemini (defaults to all five)"),
+        write: z.boolean().optional().describe("Set true to write merged files to disk; omit or false for dry-run preview"),
         projectDir: projectDirArg,
       },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     guard(async ({ flowId, targets, write, projectDir }: { flowId: string; targets?: Target[]; write?: boolean; projectDir?: string }) => {
       const o = ops(projectDir);
@@ -253,8 +274,14 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     "zhann_start_run",
     {
       title: "Start a zhann run",
-      description: "Start running a flow. Returns the first step packet. The conductor owns the state and the gates; follow the packets.",
-      inputSchema: { flowId: z.string(), input: z.string().optional().describe("Optional run input from the user"), projectDir: projectDirArg },
+      description:
+        "Start a new conductor-managed run for a validated flow and return the first actionable step packet. Use zhann_next_step instead to resume or inspect the current step of an already-started run.",
+      inputSchema: {
+        flowId: z.string().describe("Validated flow id to execute"),
+        input: z.string().optional().describe("Optional task brief or prompt input for this specific run"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     guard(async ({ flowId, input, projectDir }: { flowId: string; input?: string; projectDir?: string }) => {
       const { run, packet } = ops(projectDir).startRun(flowId, input);
@@ -265,10 +292,14 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   server.registerTool(
     "zhann_next_step",
     {
-      title: "Current zhann step",
-      description: "Return the packet for the run's current step (work, judge, human or done).",
-      inputSchema: { runId: z.string(), projectDir: projectDirArg },
-      annotations: { readOnlyHint: true },
+      title: "Fetch current zhann step",
+      description:
+        "Fetch the current actionable step packet (work, judge, human, or done) for an active run without mutating run state. Use zhann_get_run instead when you want historical scores and version summaries.",
+      inputSchema: {
+        runId: z.string().describe("Active run id returned by zhann_start_run or zhann_get_run"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     guard(async ({ runId, projectDir }: { runId: string; projectDir?: string }) => {
       const packet = ops(projectDir).conductor.next(runId);
@@ -279,16 +310,17 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   server.registerTool(
     "zhann_submit_work",
     {
-      title: "Submit work to zhann",
+      title: "Submit work evidence",
       description:
-        "Submit the result of a work step. The conductor collects the evidence files from the paths the flow declares, hashes them, rejects missing or unchanged evidence, snapshots the version and moves on.",
+        "Submit a completed builder work step so the conductor collects declared evidence globs, computes SHA-256 hashes (rejecting missing, unchanged, or recycled evidence), snapshots files into .zhann/runs/<id>/v<n>/, and advances to the blind judge panel. Use zhann_submit_verdict for judge evaluations.",
       inputSchema: {
-        runId: z.string(),
-        nodeId: z.string(),
-        summary: z.string().optional().describe("Short note for the run log. Judges never see it."),
-        files: z.array(z.string()).optional().describe("Explicit evidence files, used only if the declared globs match nothing"),
+        runId: z.string().describe("Active run id waiting on a work step"),
+        nodeId: z.string().describe("Agent node id specified in the current work step packet"),
+        summary: z.string().optional().describe("Optional worker log note (strictly hidden from blind judges)"),
+        files: z.array(z.string()).optional().describe("Fallback relative evidence paths used only if declared globs match nothing"),
         projectDir: projectDirArg,
       },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     guard(async ({ runId, nodeId, summary, files, projectDir }: { runId: string; nodeId: string; summary?: string; files?: string[]; projectDir?: string }) => {
       const { packet } = ops(projectDir).conductor.submitWork(runId, nodeId, { summary, files });
@@ -299,19 +331,20 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   server.registerTool(
     "zhann_submit_verdict",
     {
-      title: "Submit a blind verdict",
+      title: "Record a blind judge verdict",
       description:
-        "Submit one blind judge's verdict for the current version. Pass the judge's JSON as scores/fixes/notes, or the raw reply text as raw. versionHash must match the evidence the judge reviewed.",
+        "Record one isolated blind judge's scores, fixes, and notes for the current snapshotted versionHash, aggregate the panel once complete, and evaluate score/plateau/regression gates. Use zhann_run_judges instead when delegating execution to external ZHANN_JUDGE_CMD OS processes.",
       inputSchema: {
-        runId: z.string(),
-        nodeId: z.string(),
-        versionHash: z.string(),
-        scores: z.record(z.string(), z.number()).optional(),
-        fixes: z.array(z.string()).optional(),
-        notes: z.string().optional(),
-        raw: z.string().optional(),
+        runId: z.string().describe("Active run id waiting on judge verdicts"),
+        nodeId: z.string().describe("Judge node id specified in the current judge step packet"),
+        versionHash: z.string().describe("Exact SHA-256 versionHash from the judge packet to prevent stale verdicts"),
+        scores: z.record(z.string(), z.number()).optional().describe("Structured map of rubric criterion id to numeric score (0-10)"),
+        fixes: z.array(z.string()).optional().describe("Actionable defect list returned to the builder if the gate retries"),
+        notes: z.string().optional().describe("Short rationale from this blind panelist"),
+        raw: z.string().optional().describe("Raw text/JSON output from the judge when scores are not pre-parsed"),
         projectDir: projectDirArg,
       },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     guard(
       async (a: {
@@ -338,10 +371,14 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   server.registerTool(
     "zhann_run_judges",
     {
-      title: "Run blind judges in separate processes",
+      title: "Execute blind judge panel",
       description:
-        "Run the current judge panel through ZHANN_JUDGE_CMD, one separate process per judge, so judges never share this session's context. Use this on hosts without isolated sub-agents.",
-      inputSchema: { runId: z.string(), projectDir: projectDirArg },
+        "Execute the full current blind judge panel via ZHANN_JUDGE_CMD (spawning one clean OS process per judge so judges never share session context) and record all verdicts automatically. Use on hosts without isolated sub-agents; use zhann_submit_verdict when recording native sub-agent verdicts individually.",
+      inputSchema: {
+        runId: z.string().describe("Active run id currently paused at a judge step"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
     guard(async ({ runId, projectDir }: { runId: string; projectDir?: string }) => {
       const { packet } = await ops(projectDir).conductor.runJudges(runId);
@@ -352,10 +389,14 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   server.registerTool(
     "zhann_get_run",
     {
-      title: "zhann run status",
-      description: "Show a run's status, score history, best version and outcome. Without runId, lists recent runs.",
-      inputSchema: { runId: z.string().optional(), projectDir: projectDirArg },
-      annotations: { readOnlyHint: true },
+      title: "Inspect zhann run history",
+      description:
+        "Inspect a run's status, version score trajectory, best version pointer, and final outcome; omit runId to list the 20 most recent runs in this project. Use zhann_next_step instead to fetch the next actionable step prompt.",
+      inputSchema: {
+        runId: z.string().optional().describe("Run id to inspect (omit to list recent runs)"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     guard(async ({ runId, projectDir }: { runId?: string; projectDir?: string }) => {
       const o = ops(projectDir);
@@ -372,8 +413,14 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     "zhann_stop_run",
     {
       title: "Stop a zhann run",
-      description: "Stop a run. The best version so far is kept.",
-      inputSchema: { runId: z.string(), reason: z.string().optional(), projectDir: projectDirArg },
+      description:
+        "Terminate an active or waiting run cleanly while preserving the highest-scoring snapshotted version and full audit log. Stopped runs cannot be resumed.",
+      inputSchema: {
+        runId: z.string().describe("Run id to terminate"),
+        reason: z.string().optional().describe("Optional reason recorded in the run event log"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     guard(async ({ runId, reason, projectDir }: { runId: string; reason?: string; projectDir?: string }) => {
       const run = ops(projectDir).conductor.stop(runId, reason);
@@ -386,14 +433,14 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   server.registerTool(
     "zhann_suite_status",
     {
-      title: "zhann Suite status",
+      title: "Inspect zhann Suite status",
       description:
-        "Inspect the unified 6-tool suite (zhann, mcp-xray, skill-doctor, find-my-skill, mcp-switchboard, agent-blackbox), discover configured MCP servers across all 5 hosts with cached X-Ray token metrics, audit local SKILL.md skills, and check host readiness for a flow.",
+        "Inspect the local 6-tool Suite Control Plane (zhann, mcp-xray, skill-doctor, find-my-skill, mcp-switchboard, agent-blackbox): discover MCP servers across all 5 agent hosts with cached X-Ray token/security metrics, audit local SKILL.md hygiene, and check host readiness for an optional flow.",
       inputSchema: {
-        flowId: z.string().optional().describe("Optional flow id to check MCP server and skill readiness against"),
+        flowId: z.string().optional().describe("Optional flow id to check required MCP servers and skills against host configs"),
         projectDir: projectDirArg,
       },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, openWorldHint: false },
     },
     guard(async ({ flowId, projectDir }: { flowId?: string; projectDir?: string }) => {
       const status = ops(projectDir).suiteStatus(flowId);
@@ -406,12 +453,13 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     {
       title: "Export redacted HTML replay",
       description:
-        "Export a standalone, shareable, secret-and-PII-redacted HTML replay of a zhann run (Blackbox Replay Engine) containing the score trajectory, version snapshots, blind panel tables, and event timeline.",
+        "Export a standalone, shareable, secret-and-PII-redacted single-file HTML replay of a zhann run (Blackbox Replay Engine) including the score trajectory SVG, embedded evidence snapshots, blind panel tables, and event timeline.",
       inputSchema: {
-        runId: z.string(),
-        outPath: z.string().optional().describe("Relative output path inside the project (default: .zhann/runs/<runId>/replay.html)"),
+        runId: z.string().describe("Run id to export as a standalone HTML replay"),
+        outPath: z.string().optional().describe("Optional relative output path inside the project (defaults to .zhann/runs/<runId>/replay.html)"),
         projectDir: projectDirArg,
       },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     guard(async ({ runId, outPath, projectDir }: { runId: string; outPath?: string; projectDir?: string }) => {
       const res = ops(projectDir).exportReplay(runId, outPath, false);
@@ -422,11 +470,16 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     })
   );
 
-  // ------------------------------------------------------------ app-only
+  // ------------------------------------------------------------ app-only (Studio UI bridge)
 
   appTool(
     "app_state",
-    { description: "Studio state", inputSchema: { flowId: z.string().optional(), projectDir: projectDirArg }, _meta: APP_ONLY },
+    {
+      description: "Studio UI bridge only (never call from autonomous agents): fetch full canvas state, flow list, templates, and recent runs.",
+      inputSchema: { flowId: z.string().optional().describe("Optional flow id to focus"), projectDir: projectDirArg },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: APP_ONLY,
+    },
     guard(async ({ flowId, projectDir }: { flowId?: string; projectDir?: string }) => {
       const st = ops(projectDir).state(flowId);
       return ok("state", st);
@@ -435,33 +488,56 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
 
   appTool(
     "app_create_flow",
-    { description: "Create flow", inputSchema: { template: z.string().optional(), name: z.string().optional(), projectDir: projectDirArg }, _meta: APP_ONLY },
+    {
+      description: "Studio UI bridge only (never call from autonomous agents): create a new flow from a template in the interactive canvas.",
+      inputSchema: { template: z.string().optional().describe("Optional template id"), name: z.string().optional().describe("Display name"), projectDir: projectDirArg },
+      _meta: APP_ONLY,
+    },
     guard(async ({ template, name, projectDir }: { template?: string; name?: string; projectDir?: string }) => ok("created", ops(projectDir).createFlow({ template, name })))
   );
 
   appTool(
     "app_save_flow",
-    { description: "Save flow", inputSchema: { flow: z.record(z.string(), z.unknown()), projectDir: projectDirArg }, _meta: APP_ONLY },
+    {
+      description: "Studio UI bridge only (never call from autonomous agents): persist the edited canvas graph JSON to .zhann/flows/.",
+      inputSchema: { flow: z.record(z.string(), z.unknown()).describe("Flow JSON object"), projectDir: projectDirArg },
+      _meta: APP_ONLY,
+    },
     guard(async ({ flow, projectDir }: { flow: Record<string, unknown>; projectDir?: string }) => ok("saved", ops(projectDir).saveFlow(flow)))
   );
 
   appTool(
     "app_delete_flow",
-    { description: "Delete flow", inputSchema: { flowId: z.string(), projectDir: projectDirArg }, _meta: APP_ONLY },
+    {
+      description: "Studio UI bridge only (never call from autonomous agents): delete a saved flow file from .zhann/flows/ after user confirmation.",
+      inputSchema: { flowId: z.string().describe("Flow id to delete"), projectDir: projectDirArg },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+      _meta: APP_ONLY,
+    },
     guard(async ({ flowId, projectDir }: { flowId: string; projectDir?: string }) => ok("deleted", ops(projectDir).deleteFlow(flowId)))
   );
 
   appTool(
     "app_validate",
-    { description: "Validate unsaved flow", inputSchema: { flow: z.record(z.string(), z.unknown()), projectDir: projectDirArg }, _meta: APP_ONLY },
+    {
+      description: "Studio UI bridge only (never call from autonomous agents): validate an unsaved in-memory canvas graph live.",
+      inputSchema: { flow: z.record(z.string(), z.unknown()).describe("Unsaved flow JSON object"), projectDir: projectDirArg },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: APP_ONLY,
+    },
     guard(async ({ flow, projectDir }: { flow: Record<string, unknown>; projectDir?: string }) => ok("validated", ops(projectDir).validate(flow)))
   );
 
   appTool(
     "app_compile",
     {
-      description: "Compile preview or write",
-      inputSchema: { flow: z.record(z.string(), z.unknown()), targets: z.array(TargetEnum), write: z.boolean().optional(), projectDir: projectDirArg },
+      description: "Studio UI bridge only (never call from autonomous agents): preview or write compiled native configs from the Compile dialog.",
+      inputSchema: {
+        flow: z.record(z.string(), z.unknown()).describe("Flow JSON object"),
+        targets: z.array(TargetEnum).describe("Target platforms to compile"),
+        write: z.boolean().optional().describe("Write files when true; preview when false"),
+        projectDir: projectDirArg,
+      },
       _meta: APP_ONLY,
     },
     guard(async ({ flow, targets, write, projectDir }: { flow: Record<string, unknown>; targets: Target[]; write?: boolean; projectDir?: string }) => {
@@ -473,20 +549,25 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
 
   appTool(
     "app_get_run",
-    { description: "Run state", inputSchema: { runId: z.string(), projectDir: projectDirArg }, _meta: APP_ONLY },
+    {
+      description: "Studio UI bridge only (never call from autonomous agents): load detailed run state and version snapshots for the Run Panel.",
+      inputSchema: { runId: z.string().describe("Run id to load"), projectDir: projectDirArg },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+      _meta: APP_ONLY,
+    },
     guard(async ({ runId, projectDir }: { runId: string; projectDir?: string }) => ok("run", ops(projectDir).getRun(runId)))
   );
 
   appTool(
     "app_decide",
     {
-      description: "Human decision at a checkpoint. App only: agents cannot call this.",
+      description: "Studio UI bridge only (strictly human-only, never callable by autonomous agents): approve or send back a run paused at a human checkpoint.",
       inputSchema: {
-        runId: z.string(),
-        nodeId: z.string(),
-        decision: z.enum(["approve", "revise"]),
-        version: z.number().int().optional(),
-        note: z.string().optional(),
+        runId: z.string().describe("Run id paused at a human node"),
+        nodeId: z.string().describe("Human checkpoint node id"),
+        decision: z.enum(["approve", "revise"]).describe("Human decision: approve or revise"),
+        version: z.number().int().optional().describe("Version number to ship when approving"),
+        note: z.string().optional().describe("Optional human feedback note"),
         projectDir: projectDirArg,
       },
       _meta: APP_ONLY,
@@ -499,15 +580,25 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
 
   appTool(
     "app_stop_run",
-    { description: "Stop run", inputSchema: { runId: z.string(), projectDir: projectDirArg }, _meta: APP_ONLY },
+    {
+      description: "Studio UI bridge only (never call from autonomous agents): stop an active run from the Run Panel toolbar.",
+      inputSchema: { runId: z.string().describe("Run id to stop"), projectDir: projectDirArg },
+      _meta: APP_ONLY,
+    },
     guard(async ({ runId, projectDir }: { runId: string; projectDir?: string }) => ok("stopped", { run: ops(projectDir).conductor.stop(runId) }))
   );
 
   appTool(
     "app_artifact",
     {
-      description: "Evidence preview",
-      inputSchema: { runId: z.string(), version: z.number().int(), index: z.number().int(), projectDir: projectDirArg },
+      description: "Studio UI bridge only (never call from autonomous agents): fetch a snapshotted image or text evidence preview for the Version Viewer.",
+      inputSchema: {
+        runId: z.string().describe("Run id owning the snapshot"),
+        version: z.number().int().describe("1-based version number"),
+        index: z.number().int().describe("0-based evidence file index within the version"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: APP_ONLY,
     },
     guard(async ({ runId, version, index, projectDir }: { runId: string; version: number; index: number; projectDir?: string }) =>
@@ -518,8 +609,9 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   appTool(
     "app_suite_status",
     {
-      description: "Suite control plane discovery",
-      inputSchema: { flowId: z.string().optional(), projectDir: projectDirArg },
+      description: "Studio UI bridge only (never call from autonomous agents): refresh Suite Control Plane local MCP, skill, and host discovery.",
+      inputSchema: { flowId: z.string().optional().describe("Optional flow id"), projectDir: projectDirArg },
+      annotations: { readOnlyHint: true, openWorldHint: false },
       _meta: APP_ONLY,
     },
     guard(async ({ flowId, projectDir }: { flowId?: string; projectDir?: string }) => ok("suite", ops(projectDir).suiteStatus(flowId)))
@@ -528,8 +620,13 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   appTool(
     "app_search_skills",
     {
-      description: "Search GitHub for SKILL.md repos (explicit user action)",
-      inputSchema: { query: z.string().min(1).max(120), limit: z.number().int().min(1).max(15).optional(), projectDir: projectDirArg },
+      description: "Studio UI bridge only (never call from autonomous agents): run an explicit user-triggered GitHub SKILL.md search from the Suite dialog.",
+      inputSchema: {
+        query: z.string().min(1).max(120).describe("Search keywords for GitHub SKILL.md repositories"),
+        limit: z.number().int().min(1).max(15).optional().describe("Max results to return (1-15)"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
       _meta: APP_ONLY,
     },
     guard(async ({ query, limit, projectDir }: { query: string; limit?: number; projectDir?: string }) =>
@@ -540,8 +637,12 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
   appTool(
     "app_export_replay",
     {
-      description: "Export redacted HTML replay of a run",
-      inputSchema: { runId: z.string(), outPath: z.string().optional(), projectDir: projectDirArg },
+      description: "Studio UI bridge only (never call from autonomous agents): export a secret-redacted standalone HTML replay from the Run Panel.",
+      inputSchema: {
+        runId: z.string().describe("Run id to export"),
+        outPath: z.string().optional().describe("Optional relative output path"),
+        projectDir: projectDirArg,
+      },
       _meta: APP_ONLY,
     },
     guard(async ({ runId, outPath, projectDir }: { runId: string; outPath?: string; projectDir?: string }) =>

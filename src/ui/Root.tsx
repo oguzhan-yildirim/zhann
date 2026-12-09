@@ -83,7 +83,7 @@ function McpRoot() {
   const gotResult = useRef(false);
 
   const { app, isConnected, error } = useApp({
-    appInfo: { name: "zhann Studio", version: "1.1.0" },
+    appInfo: { name: "zhann Studio", version: "1.1.1" },
     capabilities: {},
     onAppCreated: (created: App) => {
       created.ontoolresult = (result) => {

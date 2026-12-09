@@ -2,6 +2,13 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.1.1] - 2026-12-09
+
+### Changed & Hardened
+- **Strict default-deny gating for internal `app_*` Studio UI bridge tools**: Replaced the hardcoded terminal-client denylist with capability-based default-deny (`io.modelcontextprotocol/ui` extension check + explicit Antigravity / `zhann-studio` allowlist). Every headless or terminal MCP client (Claude Code, Codex, Cursor, Windsurf, Cline, Goose, MCP Inspector, registry scanners, or unknown agents) now receives only the 16 clean `zhann_*` conductor tools — eliminating `app_decide` exposure on unknown non-UI hosts and cutting per-turn tool schema context bloat by ~45%.
+- **Polished MCP Tool Definitions (TDQS)**: Upgraded descriptions, parameter schemas, and `annotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) across all 16 `zhann_*` tools and 13 `app_*` UI bridge tools for crisp disambiguation and lower model tool-selection errors.
+- **Glama Maintainer Manifest**: Added `glama.json` at repository root and Glama score badge in `README.md`.
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

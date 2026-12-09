@@ -33,7 +33,10 @@ describe("MCP server over an in-memory transport", () => {
     const server = createZhannServer({ projectDir: dir, appHtmlPath });
     const [clientT, serverT] = InMemoryTransport.createLinkedPair();
     await server.connect(serverT);
-    client = new Client({ name: "zhann-test", version: "0.0.0" });
+    client = new Client(
+      { name: "zhann-test", version: "0.0.0" },
+      { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [APP_MIME_TYPE] } } } as Record<string, unknown> }
+    );
     await client.connect(clientT);
     close = async () => {
       await client.close();
@@ -231,27 +234,30 @@ describe("app-only tools are gated by client", () => {
     }
   }
 
-  it.each(["claude-code", "Codex", "cursor-agent", "gemini-cli-mcp-client", "opencode", "zed"])("terminal host %s gets no app tools", async (name) => {
+  it.each(["claude-code", "Codex", "cursor-agent", "gemini-cli-mcp-client", "opencode", "zed", "windsurf", "glama-scanner", "unknown-agent"])("non-UI host %s gets no app tools by default", async (name) => {
     const { client } = await connect(name);
     expect(await appNames(client)).toEqual([]);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).toContain("zhann_start_run");
     expect(names).toContain("zhann_open_studio");
+    expect(names).toHaveLength(16);
   });
 
-  it("a terminal host cannot call app_decide or app_state", async () => {
-    const { client } = await connect("claude-code");
-    const decide = await callOutcome(client, "app_decide", { runId: "r-x", nodeId: "director", decision: "approve" });
-    expect(decide.isError).toBe(true);
-    expect(decide.text).toMatch(/disabled/);
-    const state = await callOutcome(client, "app_state", {});
-    expect(state).toMatchObject({ isError: true });
-    // Model tools still work.
-    expect((await callOutcome(client, "zhann_list_flows", {})).isError).toBe(false);
+  it("an unknown or terminal non-UI host cannot call app_decide or app_state", async () => {
+    for (const host of ["claude-code", "glama-scanner", "unknown-agent"]) {
+      const { client } = await connect(host);
+      const decide = await callOutcome(client, "app_decide", { runId: "r-x", nodeId: "director", decision: "approve" });
+      expect(decide.isError).toBe(true);
+      expect(decide.text).toMatch(/disabled/);
+      const state = await callOutcome(client, "app_state", {});
+      expect(state).toMatchObject({ isError: true });
+      // Model tools still work.
+      expect((await callOutcome(client, "zhann_list_flows", {})).isError).toBe(false);
+    }
   });
 
-  it("a neutral client keeps the app tools", async () => {
-    const { client } = await connect("zhann-test");
+  it.each(["antigravity", "zhann-studio"])("known MCP App host %s keeps the app tools", async (name) => {
+    const { client } = await connect(name);
     expect((await appNames(client)).sort()).toEqual([...APP_TOOLS].sort());
   });
 
@@ -334,7 +340,7 @@ describe("Studio HTTP bridge", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as ToolResult;
     expect(body.isError).toBeFalsy();
-    expect(body.structuredContent).toMatchObject({ projectDir: dir, version: "1.1.0" });
+    expect(body.structuredContent).toMatchObject({ projectDir: dir, version: "1.1.1" });
 
     const created = (await (await post({ name: "app_create_flow", arguments: { template: "series-audit" } }, { "x-zhann-token": studio.token })).json()) as ToolResult;
     expect(created.structuredContent!.flow.id).toBe("series-audit");

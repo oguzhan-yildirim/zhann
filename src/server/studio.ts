@@ -3,7 +3,7 @@ import http from "node:http";
 import { spawn } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { APP_TOOLS, createZhannServer, loadAppHtml } from "./mcp-server.js";
+import { APP_MIME_TYPE, APP_TOOLS, createZhannServer, loadAppHtml } from "./mcp-server.js";
 import { VERSION } from "./ops.js";
 
 export interface StudioOptions {
@@ -33,7 +33,10 @@ export async function startStudio(opts: StudioOptions): Promise<StudioHandle> {
   const server = createZhannServer({ projectDir: opts.projectDir, appHtmlPath: opts.appHtmlPath });
   const [clientT, serverT] = InMemoryTransport.createLinkedPair();
   await server.connect(serverT);
-  const client = new Client({ name: "zhann-studio", version: VERSION });
+  const client = new Client(
+    { name: "zhann-studio", version: VERSION },
+    { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [APP_MIME_TYPE] } } } as Record<string, unknown> }
+  );
   await client.connect(clientT);
 
   const token = crypto.randomBytes(18).toString("hex");

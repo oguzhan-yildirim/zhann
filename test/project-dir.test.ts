@@ -94,7 +94,10 @@ describe("projectDir through MCP tools", () => {
     const server = createZhannServer({ projectDir: fallback, appHtmlPath });
     const [ct, st] = InMemoryTransport.createLinkedPair();
     await server.connect(st);
-    client = new Client({ name: "zhann-test", version: "0.0.0" });
+    client = new Client(
+      { name: "zhann-test", version: "0.0.0" },
+      { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: ["text/html;profile=mcp-app"] } } } as Record<string, unknown> }
+    );
     await client.connect(ct);
     close = async () => {
       await client.close();
