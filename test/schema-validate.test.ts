@@ -416,9 +416,9 @@ describe("sensitive evidence globs", () => {
   it("normalises backslashes and leading ./", () => {
     const f = reference();
     const art = node(f, "renders", "artifact");
-    art.data.paths = ["./src\**\*"];
+    art.data.paths = [".\\src\\**\\*"];
     expect(validateFlow(f).issues.filter((i) => i.code === "sensitive-evidence-glob")).toHaveLength(0);
-    art.data.paths = ["src/**/*.key"];
-    expect(validateFlow(f).issues.filter((i) => i.code === "sensitive-evidence-glob")).toHaveLength(1);
+    art.data.paths = [".\\**\\*", "src\\**\\*.key"];
+    expect(validateFlow(f).issues.filter((i) => i.code === "sensitive-evidence-glob")).toHaveLength(2);
   });
 });

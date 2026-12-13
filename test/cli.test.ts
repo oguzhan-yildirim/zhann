@@ -30,7 +30,9 @@ function project() {
 describe("zhann CLI (dist/server.js)", () => {
   it("is an executable node script", () => {
     expect(fs.readFileSync(SERVER, "utf8").startsWith("#!/usr/bin/env node")).toBe(true);
-    expect(fs.statSync(SERVER).mode & 0o111).not.toBe(0);
+    if (process.platform !== "win32") {
+      expect(fs.statSync(SERVER).mode & 0o111).not.toBe(0);
+    }
   });
 
   it("--version and -v print the version", () => {
