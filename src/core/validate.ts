@@ -115,6 +115,38 @@ export function findCycles(flow: Flow): string[][] {
   return out;
 }
 
+/**
+ * Recognise evidence globs that could snapshot secrets or build output.
+ * `zhann_submit_work` copies matched files into the run directory and
+ * `zhann replay` can embed them, so over-broad globs are dangerous.
+ */
+export function riskyGlobReason(glob: string): string | null {
+  const clean = glob.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (clean === "*" || clean === "**" || clean === "**/*") {
+    return "captures the entire repository";
+  }
+  if (
+    clean === ".env" ||
+    clean === ".env*" ||
+    clean.endsWith("/.env") ||
+    clean.endsWith("/.env*") ||
+    /^\.env[./]/.test(clean)
+  ) {
+    return "may capture environment files that hold secrets";
+  }
+  if (
+    clean === "node_modules" ||
+    clean.startsWith("node_modules/") ||
+    clean.includes("/node_modules/")
+  ) {
+    return "captures installed dependencies or build output";
+  }
+  if (/\.(pem|key|p12|pfx)$/i.test(clean)) {
+    return "may capture private key material";
+  }
+  return null;
+}
+
 export function validateFlow(flow: Flow): ValidationReport {
   const issues: Issue[] = [];
   const push = (issue: Issue) => issues.push(issue);
@@ -285,8 +317,23 @@ export function validateFlow(flow: Flow): ValidationReport {
       if (!outs.length) push({ code: "agent-dead-end", severity: "info", nodeId: n.id, message: `${label(n)} has no outgoing wire; the run ends after it.` });
     }
 
-    if (n.type === "artifact" && !outs.length) {
-      push({ code: "evidence-unjudged", severity: "info", nodeId: n.id, message: `Nobody reviews ${label(n)}.` });
+    if (n.type === "artifact") {
+      const a = n as NodeOf<"artifact">;
+      for (const g of a.data.paths) {
+        const reason = riskyGlobReason(g);
+        if (reason) {
+          push({
+            code: "sensitive-evidence-glob",
+            severity: "warning",
+            nodeId: n.id,
+            message: `Evidence glob "${g}" on ${label(n)} ${reason}.`,
+            hint: "zhann_submit_work snapshots matched files into .zhann/runs/<id>/v<n>/ and zhann replay can embed them. Narrow the glob to the actual artifacts.",
+          });
+        }
+      }
+      if (!outs.length) {
+        push({ code: "evidence-unjudged", severity: "info", nodeId: n.id, message: `Nobody reviews ${label(n)}.` });
+      }
     }
   }
 

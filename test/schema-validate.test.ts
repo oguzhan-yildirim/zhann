@@ -389,3 +389,36 @@ describe("validator rules", () => {
     expect(r.infos).toBe(sev.filter((s) => s === "info").length);
   });
 });
+
+
+describe("sensitive evidence globs", () => {
+  it("flags over-broad and secret-adjacent globs with a warning", () => {
+    const f = reference();
+    const art = node(f, "renders", "artifact");
+    art.data.paths = ["**/*", ".env*", "node_modules/**", "certs/*.pem", "secrets/id_rsa.key"];
+    const hits = validateFlow(f).issues.filter((i) => i.code === "sensitive-evidence-glob");
+    expect(hits).toHaveLength(5);
+    expect(hits.every((i) => i.severity === "warning" && i.nodeId === "renders")).toBe(true);
+    expect(hits[0].message).toMatch(/captures the entire repository/);
+    expect(hits[1].message).toMatch(/environment files/);
+    expect(hits[2].message).toMatch(/dependencies/);
+    expect(hits[3].message).toMatch(/private key/);
+    expect(hits[3].hint).toMatch(/Narrow the glob/);
+  });
+
+  it("stays quiet for ordinary artifact globs", () => {
+    const f = reference();
+    const art = node(f, "renders", "artifact");
+    art.data.paths = ["renders/current/*.png", "docs/report.md", "exports/batch/*"];
+    expect(validateFlow(f).issues.filter((i) => i.code === "sensitive-evidence-glob")).toEqual([]);
+  });
+
+  it("normalises backslashes and leading ./", () => {
+    const f = reference();
+    const art = node(f, "renders", "artifact");
+    art.data.paths = ["./src\**\*"];
+    expect(validateFlow(f).issues.filter((i) => i.code === "sensitive-evidence-glob")).toHaveLength(0);
+    art.data.paths = ["src/**/*.key"];
+    expect(validateFlow(f).issues.filter((i) => i.code === "sensitive-evidence-glob")).toHaveLength(1);
+  });
+});
