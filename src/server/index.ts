@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { TARGETS, type Target } from "../core/compile.js";
 import { safeParseFlow, type Flow } from "../shared/schema.js";
+import { diffVersions, formatDiff } from "./diff.js";
 import { createZhannServer } from "./mcp-server.js";
 import { Ops, VERSION, formatRun, formatSuite } from "./ops.js";
 import { startStudio } from "./studio.js";
@@ -52,6 +53,7 @@ ${C.bold("Usage")}
   zhann compile <flow> --target claude,codex,cursor,antigravity,gemini|all [--write]
   zhann runs                    List recent runs
   zhann run <runId>             Show a run's score history
+  zhann diff <runId> <vA> <vB>  Compare scores and evidence between versions (e.g. v1 v2)
   zhann replay <runId> [--out file.html]                        Export redacted HTML replay
   zhann suite [flow]            Inspect 6-tool suite, MCP X-Ray, Skill Doctor & host readiness
   zhann approve <runId> <node> [--version-n N] [--note "..."]   Human checkpoint: approve
@@ -199,6 +201,12 @@ async function main() {
     case "run": {
       const { run } = ops.getRun(need(rest[0], "run id"));
       console.log(json ? JSON.stringify(run, null, 2) : formatRun(run));
+      return;
+    }
+    case "diff": {
+      if (rest.length !== 3) throw new Error("Usage: zhann diff <runId> <vA> <vB> [--json]");
+      const diff = diffVersions(ops.store.loadRun(rest[0]), rest[1], rest[2]);
+      console.log(json ? JSON.stringify(diff, null, 2) : formatDiff(diff));
       return;
     }
     case "approve":

@@ -96,9 +96,18 @@ npx -y zhann compile reference-to-3d --target claude --write
 # Inspect the 6-tool Suite Control Plane (MCP X-Ray, Skill Doctor, Host Sync)
 npx -y zhann suite reference-to-3d
 
+# Compare two saved versions, including each judge's scores and evidence hashes
+npx -y zhann diff <runId> v63 v64
+npx -y zhann diff <runId> v63 v64 --json
+
 # Export a secret-redacted standalone HTML replay of any run
 npx -y zhann replay <runId>
 ```
+
+`diff` compares saved scores and SHA-256 hashes from the first version to the second.
+It lists added, modified, removed and unchanged files and shows how to restore the
+best version from its snapshots. It leaves your files untouched. Use `--json` for
+full hashes and score deltas. Missing scores and deltas are `null`.
 
 ### 2. From source / Antigravity plugin install
 
