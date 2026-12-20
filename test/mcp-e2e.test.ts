@@ -62,6 +62,7 @@ describe("MCP server over an in-memory transport", () => {
       "zhann_submit_verdict",
       "zhann_run_judges",
       "zhann_get_run",
+      "zhann_diff_versions",
       "zhann_stop_run",
     ]) {
       expect(byName.has(name), name).toBe(true);
@@ -133,6 +134,42 @@ describe("MCP server over an in-memory transport", () => {
     const art = await call("app_artifact", { runId, version: 1, index: 0 });
     expect(art.structuredContent).toMatchObject({ kind: "image", path: "renders/current/close.png" });
     expect(art.structuredContent!.dataUrl).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it("compares two saved run versions read-only via zhann_diff_versions", async () => {
+    const started = await call("zhann_start_run", { flowId: "reference-to-3d", input: "diff check" });
+    const runId = started.structuredContent!.runId as string;
+
+    writeRenders(dir, "diff-v1");
+    const sub1 = await call("zhann_submit_work", { runId, nodeId: "modeler", summary: "v1" });
+    const h1 = sub1.structuredContent!.packet.versionHash as string;
+    for (const score of [7.2, 7.4, 7.0]) {
+      const r = await call("zhann_submit_verdict", { runId, nodeId: "jury", versionHash: h1, scores: allScores(score) });
+      expect(r.isError).toBeFalsy();
+    }
+
+    writeRenders(dir, "diff-v2");
+    const sub2 = await call("zhann_submit_work", { runId, nodeId: "modeler", summary: "v2" });
+    const h2 = sub2.structuredContent!.packet.versionHash as string;
+    for (const score of [8.6, 8.8, 9.0]) {
+      const r = await call("zhann_submit_verdict", { runId, nodeId: "jury", versionHash: h2, scores: allScores(score) });
+      expect(r.isError).toBeFalsy();
+    }
+
+    const diffRes = await call("zhann_diff_versions", { runId, fromVersion: "v1", toVersion: "v2" });
+    expect(diffRes.isError).toBeFalsy();
+    expect(diffRes.content[0].text).toContain("7.2 → 8.8 (+1.6)");
+    expect(diffRes.structuredContent).toMatchObject({
+      runId,
+      from: 1,
+      to: 2,
+      bestVersion: 2,
+      score: { from: 7.2, to: 8.8, delta: 1.6 },
+    });
+
+    const bad = await call("zhann_diff_versions", { runId, fromVersion: "v99", toVersion: "v2" });
+    expect(bad.isError).toBe(true);
+    expect(bad.content[0].text).toContain("v99 not found");
   });
 
   it("compiles as a preview without writing", async () => {
@@ -239,8 +276,9 @@ describe("app-only tools are gated by client", () => {
     expect(await appNames(client)).toEqual([]);
     const names = (await client.listTools()).tools.map((t) => t.name);
     expect(names).toContain("zhann_start_run");
+    expect(names).toContain("zhann_diff_versions");
     expect(names).toContain("zhann_open_studio");
-    expect(names).toHaveLength(16);
+    expect(names).toHaveLength(17);
   });
 
   it("an unknown or terminal non-UI host cannot call app_decide or app_state", async () => {
@@ -340,7 +378,7 @@ describe("Studio HTTP bridge", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as ToolResult;
     expect(body.isError).toBeFalsy();
-    expect(body.structuredContent).toMatchObject({ projectDir: dir, version: "1.2.0" });
+    expect(body.structuredContent).toMatchObject({ projectDir: dir, version: "1.3.0" });
 
     const created = (await (await post({ name: "app_create_flow", arguments: { template: "series-audit" } }, { "x-zhann-token": studio.token })).json()) as ToolResult;
     expect(created.structuredContent!.flow.id).toBe("series-audit");

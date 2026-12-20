@@ -171,6 +171,7 @@ Or in `.mcp.json` / `.cursor/mcp.json` / `.gemini/settings.json`:
 | `zhann_submit_verdict` | Record one blind judge verdict bound to `versionHash`, aggregate panel, evaluate gate |
 | `zhann_run_judges` | Execute the judge panel in separate OS processes via `ZHANN_JUDGE_CMD` |
 | `zhann_get_run` / `zhann_stop_run` | Inspect score history or stop a run while preserving the best version |
+| `zhann_diff_versions` | Read-only diff of scores, per-judge verdicts, SHA-256 evidence hashes, and restore paths between two versions |
 | `zhann_suite_status` | Inspect the 6-tool suite, MCP X-Ray token/security lens, Skill Doctor hygiene, and 5-host readiness |
 | `zhann_export_replay` | Export a secret-and-PII-redacted standalone HTML replay of a run |
 

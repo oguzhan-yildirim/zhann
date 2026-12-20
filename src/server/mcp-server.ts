@@ -6,6 +6,7 @@ import { z } from "zod";
 import { TARGETS, type Target } from "../core/compile.js";
 import { ConductorError } from "../core/conductor.js";
 import { safeParseFlow } from "../shared/schema.js";
+import { diffVersions, formatDiff } from "./diff.js";
 import { Ops, VERSION, formatPacket, formatRun, formatSuite, resolveProjectDir } from "./ops.js";
 
 /** Known MCP App UI hosts whose client name may predate explicit extension capability advertisement. */
@@ -391,7 +392,7 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
     {
       title: "Inspect zhann run history",
       description:
-        "Inspect a run's status, version score trajectory, best version pointer, and final outcome; omit runId to list the 20 most recent runs in this project. Use zhann_next_step instead to fetch the next actionable step prompt.",
+        "Inspect a run's status, version score trajectory, best version pointer, and final outcome; omit runId to list the 20 most recent runs in this project. Use zhann_next_step instead to fetch the next actionable step prompt, or zhann_diff_versions to compare two saved versions.",
       inputSchema: {
         runId: z.string().optional().describe("Run id to inspect (omit to list recent runs)"),
         projectDir: projectDirArg,
@@ -406,6 +407,26 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
       }
       const { run } = o.getRun(runId);
       return ok(formatRun(run), { run });
+    })
+  );
+
+  server.registerTool(
+    "zhann_diff_versions",
+    {
+      title: "Compare two zhann run versions",
+      description:
+        "Read-only comparison between two saved versions of a zhann run: returns aggregate score delta, per-criterion and per-judge score changes, SHA-256 evidence file changes (added, modified, removed, unchanged), and best-version snapshot paths for manual restore without touching working files.",
+      inputSchema: {
+        runId: z.string().describe("Run id returned by zhann_start_run or zhann_get_run"),
+        fromVersion: z.string().describe("Baseline version label to compare from (e.g. 'v1' or '1')"),
+        toVersion: z.string().describe("Target version label to compare to (e.g. 'v2' or '2')"),
+        projectDir: projectDirArg,
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    guard(async ({ runId, fromVersion, toVersion, projectDir }: { runId: string; fromVersion: string; toVersion: string; projectDir?: string }) => {
+      const diff = diffVersions(ops(projectDir).store.loadRun(runId), fromVersion, toVersion);
+      return ok(formatDiff(diff), diff);
     })
   );
 

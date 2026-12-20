@@ -15,7 +15,7 @@ import { scanSuite, searchRemoteSkills } from "../core/suite.js";
 import type { SuiteStatus } from "../shared/suite.js";
 import { isInside } from "../core/glob.js";
 
-export const VERSION = "1.2.0";
+export const VERSION = "1.3.0";
 
 const PROJECT_MARKERS = [".zhann", ".git", "package.json", "AGENTS.md", "GEMINI.md", "CLAUDE.md", ".agents", ".claude", ".cursor", "pyproject.toml", "Cargo.toml", "go.mod"];
 

@@ -2,6 +2,12 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.3.0] - 2026-12-20
+
+### Added
+- **Read-only MCP version diff tool (`zhann_diff_versions`)**: Exposes `diffVersions()` directly over MCP so Claude Code, Cursor, Antigravity, Codex, and Gemini CLI agents can inspect aggregate score deltas, per-criterion and per-judge changes, SHA-256 evidence file statuses, and best-version restore paths inside active evaluation loops (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`).
+- Added end-to-end MCP protocol tests covering multi-version score/evidence diffs and unknown-version errors (`203/203` tests passing across 17 public MCP tools).
+
 ## [1.2.0] - 2026-12-20
 
 ### Added
