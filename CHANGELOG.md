@@ -2,6 +2,15 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.2.0] - 2026-12-20
+
+### Added
+- **Read-only run version diffing (`zhann diff <runId> <vA> <vB> [--json]`)** by [@Pybsama](https://github.com/Pybsama) ([#11](https://github.com/oguzhan-yildirim/zhann/pull/11), closes [#8](https://github.com/oguzhan-yildirim/zhann/issues/8)): Compare aggregate scores, per-criterion breakdowns, individual blind-judge verdicts, and SHA-256 evidence hashes (`added`, `modified`, `removed`, `unchanged`) between any two saved versions — plus manual snapshot restore paths — without touching working files.
+
+### Changed
+- **Official MCP Registry manifest (`server.json`)**: Tightened description to meet the 100-character registry cap and validated cleanly against `mcp-publisher validate`.
+- **Dependencies**: Updated `esbuild` (`0.28.2`) and `lucide-react` (`0.577.0`) ([#1](https://github.com/oguzhan-yildirim/zhann/pull/1)).
+
 ## [1.1.1] - 2026-12-09
 
 ### Changed & Hardened

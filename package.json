@@ -1,7 +1,7 @@
 {
   "name": "zhann",
   "mcpName": "io.github.oguzhan-yildirim/zhann",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Design agent workflows on a visual canvas: bubble diagrams, blind judges, score gates and permission zones. Compile them to Claude Code, Codex, Cursor, Antigravity and Gemini CLI, then run them through one MCP conductor.",
   "type": "module",
   "license": "MIT",
