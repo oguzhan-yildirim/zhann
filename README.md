@@ -17,6 +17,8 @@
   </p>
 </div>
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-oguzhan-yildirim-zhann-db61e444/badge.svg)](https://www.tensorblock.co/mcp/servers/github-oguzhan-yildirim-zhann-db61e444)
+
 <br/>
 
 <p align="center">
