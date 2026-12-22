@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, CircleStop, Crown, Download, Flag, ImageOff, RotateCcw, Star, TrendingDown, UserRoundCheck, X, FileText, Activity, PauseCircle } from "lucide-react";
+import { ArrowLeftRight, Check, CircleStop, Crown, Download, Flag, GitCompareArrows, ImageOff, RotateCcw, Star, TrendingDown, UserRoundCheck, X, FileText, Activity, PauseCircle } from "lucide-react";
 import type { NodeOf } from "../../shared/schema.js";
 import type { RunState, Version } from "../../shared/run.js";
+import { diffVersions } from "../../server/diff.js";
 import type { ArtifactPreview, Bridge, ReplayResult, RunPayload } from "../bridge.js";
 import { fmtScore, timeAgo } from "../meta.js";
+import { CopyButton } from "./dialogs.js";
 import { ScoreChart } from "./ScoreChart.js";
 
 interface Props {
@@ -44,6 +46,7 @@ function isImage(path: string) {
 export function RunPanel({ bridge, payload, onClose, onChanged, toast }: Props) {
   const { run, flow } = payload;
   const [viewing, setViewing] = useState<number | null>(null);
+  const [diffOpen, setDiffOpen] = useState(false);
   const [decisionVersion, setDecisionVersion] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -152,6 +155,16 @@ export function RunPanel({ bridge, payload, onClose, onChanged, toast }: Props) 
           <span className="muted">updated {timeAgo(run.updatedAt)}</span>
         </div>
         <div className="runp__actions">
+          {run.versions.length >= 2 && (
+            <button
+              type="button"
+              className="ghostbtn ghostbtn--sm"
+              onClick={() => setDiffOpen(true)}
+              title="Compare any two versions side-by-side (zhann diff)"
+            >
+              <GitCompareArrows size={13} /> Diff
+            </button>
+          )}
           <button
             type="button"
             className="ghostbtn ghostbtn--sm"
@@ -264,7 +277,186 @@ export function RunPanel({ bridge, payload, onClose, onChanged, toast }: Props) 
           onApprove={run.status === "waiting_human" ? () => setDecisionVersion(viewing) : undefined}
         />
       )}
+      {diffOpen && run.versions.length >= 2 && (
+        <VersionDiffModal
+          run={run}
+          judgeLabels={judge?.data.rubric.map((c) => [c.id, c.label] as const) ?? []}
+          onClose={() => setDiffOpen(false)}
+        />
+      )}
     </section>
+  );
+}
+
+function fmtDelta(delta: number | null) {
+  if (delta === null) return "—";
+  return `${delta > 0 ? "+" : ""}${delta.toFixed(2)}`;
+}
+
+function VersionDiffModal({
+  run,
+  judgeLabels,
+  onClose,
+}: {
+  run: RunState;
+  judgeLabels: (readonly [string, string])[];
+  onClose: () => void;
+}) {
+  const firstN = run.versions[0]?.n ?? 1;
+  const lastN = run.bestVersion ?? run.versions[run.versions.length - 1]?.n ?? firstN;
+  const [fromN, setFromN] = useState<number>(firstN);
+  const [toN, setToN] = useState<number>(lastN === firstN && run.versions.length > 1 ? run.versions[run.versions.length - 1].n : lastN);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const diff = useMemo(() => diffVersions(run, `v${fromN}`, `v${toN}`), [run, fromN, toN]);
+  const labelMap = useMemo(() => new Map(judgeLabels), [judgeLabels]);
+  const cliCmd = `zhann diff ${run.id} v${fromN} v${toN}`;
+  const deltaClass = diff.score.delta === null ? "" : diff.score.delta > 0 ? "is-pos" : diff.score.delta < 0 ? "is-neg" : "";
+
+  return (
+    <div className="modal" role="dialog" aria-modal onClick={onClose}>
+      <div className="modal__card modal__card--wide vdiff" onClick={(e) => e.stopPropagation()}>
+        <header className="modal__head">
+          <div>
+            <span className="modal__kind">VERSION DIFF · zhann_diff_versions</span>
+            <h3>
+              v{fromN} → v{toN}{" "}
+              <small className={`vdiff__delta ${deltaClass}`}>
+                {fmtScore(diff.score.from ?? undefined)} → {fmtScore(diff.score.to ?? undefined)} ({fmtDelta(diff.score.delta)})
+              </small>
+            </h3>
+          </div>
+          <button type="button" className="iconbtn" onClick={onClose} aria-label="Close diff">
+            <X size={16} />
+          </button>
+        </header>
+
+        <div className="vdiff__bar">
+          <label className="vdiff__pick">
+            <span>From</span>
+            <select className="input input--small" value={fromN} onChange={(e) => setFromN(Number(e.target.value))}>
+              {run.versions.map((v) => (
+                <option key={v.n} value={v.n}>
+                  v{v.n} · {fmtScore(v.score)}
+                  {v.n === run.bestVersion ? " ★" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="iconbtn"
+            title="Swap versions"
+            onClick={() => {
+              setFromN(toN);
+              setToN(fromN);
+            }}
+          >
+            <ArrowLeftRight size={14} />
+          </button>
+          <label className="vdiff__pick">
+            <span>To</span>
+            <select className="input input--small" value={toN} onChange={(e) => setToN(Number(e.target.value))}>
+              {run.versions.map((v) => (
+                <option key={v.n} value={v.n}>
+                  v{v.n} · {fmtScore(v.score)}
+                  {v.n === run.bestVersion ? " ★" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="vdiff__cli">
+            <code>{cliCmd}</code>
+            <CopyButton text={cliCmd} label="Copy CLI" />
+          </div>
+        </div>
+
+        <div className="vdiff__grid">
+          <div className="vdiff__col">
+            <h5>Rubric criteria</h5>
+            <div className="vdiff__bars">
+              {Object.entries(diff.criteria).map(([id, c]) => {
+                const cls = c.delta === null ? "" : c.delta > 0 ? "is-pos" : c.delta < 0 ? "is-neg" : "";
+                return (
+                  <div key={id} className="vdiff__crit">
+                    <div className="vdiff__crithead">
+                      <span>{labelMap.get(id) ?? id}</span>
+                      <span>
+                        {c.from ?? "—"} → <b>{c.to ?? "—"}</b>{" "}
+                        <em className={`vdiff__pill ${cls}`}>{fmtDelta(c.delta)}</em>
+                      </span>
+                    </div>
+                    <div className="vdiff__track">
+                      <span className="vdiff__fill vdiff__fill--from" style={{ width: `${Math.max(0, Math.min(100, (c.from ?? 0) * 10))}%` }} />
+                      <span className={`vdiff__fill vdiff__fill--to ${cls}`} style={{ width: `${Math.max(0, Math.min(100, (c.to ?? 0) * 10))}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <h5>Blind panel deltas</h5>
+            <table className="vtable">
+              <thead>
+                <tr>
+                  <th>Judge</th>
+                  <th>v{fromN}</th>
+                  <th>v{toN}</th>
+                  <th>Delta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {diff.judges.map((j) => {
+                  const cls = j.score.delta === null ? "" : j.score.delta > 0 ? "is-pos" : j.score.delta < 0 ? "is-neg" : "";
+                  return (
+                    <tr key={j.judge}>
+                      <td>Judge {j.judge}</td>
+                      <td>{j.score.from ?? "—"}</td>
+                      <td><b>{j.score.to ?? "—"}</b></td>
+                      <td><em className={`vdiff__pill ${cls}`}>{fmtDelta(j.score.delta)}</em></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="vdiff__col">
+            <h5>Evidence files (SHA-256)</h5>
+            <ul className="vdiff__files">
+              {diff.files.map((f) => (
+                <li key={f.path}>
+                  <em className={`vdiff__st vdiff__st--${f.status}`}>{f.status}</em>
+                  <code>{f.path}</code>
+                  <span className="muted">
+                    {f.fromSha256?.slice(0, 8) ?? "—"} → {f.toSha256?.slice(0, 8) ?? "—"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {diff.bestVersion !== null && (
+              <div className="callout">
+                <Star size={14} />
+                <div>
+                  <b>Best version kept: v{diff.bestVersion} ({diff.bestScore}/10)</b>
+                  <span>Every version's evidence snapshot is hashed and restorable if a later revision regresses.</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

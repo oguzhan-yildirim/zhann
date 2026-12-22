@@ -60,6 +60,7 @@
   },
   "scripts": {
     "build:ui": "vite build",
+    "build:playground": "vite build --config vite.playground.config.ts",
     "build:server": "node scripts/build-server.mjs",
     "build": "npm run build:ui && npm run build:server",
     "prepare": "npm run build",
