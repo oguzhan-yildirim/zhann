@@ -2,6 +2,15 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.4.0] - 2026-12-23
+
+### Added
+- **Hard pass/fail rubric gates (`minScore` on rubric criteria)**: Any rubric criterion can now declare an optional `minScore` floor (`0..10`) — including zero-weight pure knockout checks. If the panel's aggregated score for that criterion falls below `minScore`, the conductor marks the version `hard-fail`, logs `gate.hard_fail`, blocks the gate from passing even when the weighted total clears `threshold`, keeps clean versions ahead of `hard-fail` versions in `bestVersion`, and returns the exact missed floors in worker feedback.
+- **Disagreement-to-Human routing (`escalateOnDisagreement` on Gate nodes)**: Optionally route wide panel disagreement (`spread > judge.disagreement`) straight to the `escalate` (Human checkpoint) port instead of silently averaging or auto-shipping a split verdict (`gate.disagreement` event + feedback banner in Studio).
+- **Evidence-cited judge prompt rule**: Blind judge prompts now display `[HARD GATE >= X]` beside floored criteria and instruct judges to cite concrete evidence (file, line, or visual region) for every deduction.
+- **Studio Version Diff modal & zero-install Browser Playground**: Built-in side-by-side `Diff` modal in `RunPanel` (`zhann_diff_versions`) plus `npm run build:playground` powering the live browser sandbox at `oguzhan-yildirim.github.io/zhann/`.
+- **208 Automated Tests** across 9 test files.
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

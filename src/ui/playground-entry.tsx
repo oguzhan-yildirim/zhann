@@ -51,7 +51,7 @@ function PlaygroundApp() {
       <div className="pgbar" role="banner">
         <span className="pgbar__badge">
           <span className="pgbar__dot" />
-          LIVE PLAYGROUND · v1.3.0
+          LIVE PLAYGROUND · v1.4.0
         </span>
         <span className="pgbar__text">
           100% in-browser · Drag bubbles, compile for 5 hosts, or inspect &amp; diff the 67-rev run.

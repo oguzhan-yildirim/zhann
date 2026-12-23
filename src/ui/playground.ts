@@ -7,7 +7,7 @@ import type { RunState, RunSummary, Verdict, Version, VersionFlag } from "../sha
 import type { ArtifactPreview, Bridge, CompileTargetResult, RemoteSkillHit, ReplayResult, RunPayload, StudioState, SuiteStatus } from "./bridge.js";
 
 const STORAGE_KEY = "zhann-playground-v1";
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 
 interface MilestoneSpec {
   n: number;
@@ -423,6 +423,14 @@ function buildSeedData(): { flows: Flow[]; runs: RunState[] } {
   const now = Date.now();
   const tokamakFlow = getTemplate("reference-to-3d");
   tokamakFlow.meta.updatedAt = new Date(now - 3 * 60_000).toISOString();
+  // Showcase v1.4.0 hard pass/fail criterion floor + disagreement escalation in the live sandbox
+  for (const n of tokamakFlow.nodes) {
+    if (n.type === "judge") {
+      n.data.rubric = n.data.rubric.map((r) => (r.id === "cleanliness" ? { ...r, minScore: 7.5 } : r));
+    } else if (n.type === "gate") {
+      n.data.escalateOnDisagreement = true;
+    }
+  }
 
   const reviewFlow = getTemplate("code-change-review");
   reviewFlow.meta.updatedAt = new Date(now - 90 * 60_000).toISOString();

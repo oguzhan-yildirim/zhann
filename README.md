@@ -40,7 +40,8 @@ Most visual agent builders ship their own LLM runtime and ask for API keys. They
 | Failure mode in real runs | First-class feature in zhann |
 | --- | --- |
 | The builder grades its own output and flatters itself | **Blind wall (`evidence only` wire)** — judges never see the conversation, worker notes, or prior scores |
-| One critic scores the same version `7.8` then `8.9` | **Multi-judge panel** (`×3`, `×5`) with median/mean/min aggregation and disagreement alarms |
+| One critic scores the same version `7.8` then `8.9` | **Multi-judge panel** (`×3`, `×5`) with median/mean/min aggregation, disagreement alarms, and optional **`escalateOnDisagreement`** human routing |
+| A fluent output passes on style points despite a fatal defect | **Hard pass/fail rubric gates (`minScore`)** — any criterion can set a hard floor (even zero-weight) that blocks passing regardless of weighted total |
 | Scores drift between runs | **Calibration anchor** — give the jury one concrete reference piece with a known score |
 | Critics penalize deliberate project constraints | **Canon vs. rubric** — fixed requirements are separated so judges grade execution, not existence |
 | Version 64 breaks what worked in version 63 | **Snapshot every version + regression detector** — keeps the best and tells the worker which version to restore |

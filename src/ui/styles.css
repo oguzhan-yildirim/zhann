@@ -4128,6 +4128,31 @@ select.input {
   background: #b1a4ff;
   border-color: transparent;
 }
+.crit__floor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.crit__floor .input {
+  width: 72px;
+}
+.zn__floor {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 93, 108, 0.16);
+  color: var(--danger);
+  border: 1px solid rgba(255, 93, 108, 0.35);
+  margin-left: auto;
+}
+.flag--hard-fail {
+  background: rgba(255, 93, 108, 0.18);
+  color: var(--danger);
+  border-color: rgba(255, 93, 108, 0.4);
+}
 @media (max-width: 960px) {
   .pgbar__text {
     display: none;

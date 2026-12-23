@@ -114,3 +114,23 @@ export function bestIndex(scores: (number | undefined)[]): number {
 export function isRegression(previousBest: number | undefined, score: number, delta: number): boolean {
   return typeof previousBest === "number" && previousBest - score > delta;
 }
+
+export interface HardFailure {
+  id: string;
+  label: string;
+  score: number;
+  minScore: number;
+}
+
+/** Return every rubric criterion with a `minScore` hard floor that the aggregated score missed. */
+export function failedHardCriteria(rubric: Criterion[], criteria: Record<string, number>): HardFailure[] {
+  const failed: HardFailure[] = [];
+  for (const c of rubric) {
+    if (typeof c.minScore !== "number") continue;
+    const score = typeof criteria[c.id] === "number" && Number.isFinite(criteria[c.id]) ? criteria[c.id] : 0;
+    if (score < c.minScore) {
+      failed.push({ id: c.id, label: c.label, score: round2(score), minScore: c.minScore });
+    }
+  }
+  return failed;
+}

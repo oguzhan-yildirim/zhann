@@ -207,6 +207,16 @@ export function RunPanel({ bridge, payload, onClose, onChanged, toast }: Props) 
               </div>
               <p>{cursorNode?.type === "human" ? (cursorNode as NodeOf<"human">).data.prompt : ""}</p>
               {run.pendingFeedback?.plateau && <p className="decide__why">The score stopped improving.</p>}
+              {run.pendingFeedback?.disagreement && (
+                <p className="decide__why">
+                  Panel disagreed by {run.pendingFeedback.disagreement.spread} pts (limit {run.pendingFeedback.disagreement.limit}) — routed to human review.
+                </p>
+              )}
+              {run.pendingFeedback?.hardFailures?.length ? (
+                <p className="decide__why">
+                  Hard gate missed: {run.pendingFeedback.hardFailures.map((h) => `${h.label} (${h.score} < ${h.minScore})`).join(", ")}.
+                </p>
+              ) : null}
               <div className="decide__row">
                 <span className="field__label">Ship</span>
                 <select className="input input--small" value={decisionVersion ?? ""} onChange={(e) => setDecisionVersion(Number(e.target.value))}>

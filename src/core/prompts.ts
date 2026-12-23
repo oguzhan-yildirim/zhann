@@ -84,7 +84,8 @@ export function buildJudgePrompt({ flow, judge, evidence, evidenceDescription }:
   lines.push("## Rubric");
   lines.push("Score every criterion from 0 to 10 with one decimal.");
   for (const c of d.rubric) {
-    lines.push(`- \`${c.id}\` ${c.label} (weight ${c.weight})${c.description ? `: ${c.description}` : ""}`);
+    const floor = typeof c.minScore === "number" ? `, HARD GATE >= ${c.minScore}` : "";
+    lines.push(`- \`${c.id}\` ${c.label} (weight ${c.weight}${floor})${c.description ? `: ${c.description}` : ""}`);
   }
   lines.push("");
 
@@ -95,6 +96,7 @@ export function buildJudgePrompt({ flow, judge, evidence, evidenceDescription }:
   lines.push("## Rules");
   lines.push("- Do not inflate. If it does not deserve to pass, say so plainly.");
   lines.push("- Do not describe anything you did not actually see in the files.");
+  lines.push("- Cite concrete evidence (file, line, or visual region) for every deduction.");
   lines.push("- Every fix must be concrete: what is wrong, where, and what to change.");
   lines.push("- Order fixes by impact, biggest first.");
   lines.push("");
@@ -131,6 +133,16 @@ export function feedbackText(fb: Feedback | null): string {
     lines.push(`A human reviewed iteration ${fb.iteration} and sent it back.`);
   }
   if (fb.note) lines.push(`Note: ${fb.note}`);
+  if (fb.hardFailures?.length) {
+    lines.push(
+      `Hard gate failed (cannot pass on style points): ${fb.hardFailures.map((h) => `${h.label} scored ${h.score} (needs >= ${h.minScore})`).join("; ")}.`
+    );
+  }
+  if (fb.disagreement) {
+    lines.push(
+      `Panel disagreement: judge spread was ${fb.disagreement.spread} (limit ${fb.disagreement.limit}); routed to human review.`
+    );
+  }
   if (fb.regression) {
     lines.push(
       `Regression: the score fell from ${fb.regression.from} to ${fb.regression.to}. Start from version ${fb.regression.restoreVersion}, not from the latest one.`

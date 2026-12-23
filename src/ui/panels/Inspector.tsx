@@ -468,6 +468,22 @@ function JudgeForm({ node, onChange }: { node: NodeOf<"judge">; onChange: Props[
                 </button>
               </div>
               <Slider value={c.weight} min={0} max={5} step={0.5} onChange={(v) => set({ rubric: d.rubric.map((x) => (x.id === c.id ? { ...x, weight: v } : x)) })} format={(v) => `×${v}`} />
+              <div className="crit__floor">
+                <Toggle
+                  checked={typeof c.minScore === "number"}
+                  onChange={(on) => set({ rubric: d.rubric.map((x) => (x.id === c.id ? { ...x, minScore: on ? 7 : undefined } : x)) })}
+                  label="Hard gate floor"
+                />
+                {typeof c.minScore === "number" && (
+                  <NumberInput
+                    value={c.minScore}
+                    min={0}
+                    max={10}
+                    step={0.5}
+                    onChange={(v) => set({ rubric: d.rubric.map((x) => (x.id === c.id ? { ...x, minScore: v } : x)) })}
+                  />
+                )}
+              </div>
               <input
                 className="input input--small"
                 placeholder="What a judge should look for"
@@ -542,17 +558,22 @@ function GateForm({ node, onChange }: { node: NodeOf<"gate">; onChange: Props["o
           flagged as a regression and the worker is told which version to restart from.
         </p>
         <Toggle checked={d.keepBest} onChange={(v) => set({ keepBest: v })} label="Always keep the best version" />
+        <Toggle
+          checked={d.escalateOnDisagreement}
+          onChange={(v) => set({ escalateOnDisagreement: v })}
+          label="Escalate wide panel disagreement to Human"
+        />
       </Section>
       <Section title="Outputs">
         <ul className="portlist">
           <li className="tone-pass">
-            <b>pass</b> score ≥ {d.threshold.toFixed(1)}. Unwired means the run ends successfully.
+            <b>pass</b> score ≥ {d.threshold.toFixed(1)} and all hard gates met. Unwired means the run ends successfully.
           </li>
           <li className="tone-retry">
             <b>retry</b> back to the worker with the merged fix list.
           </li>
           <li className="tone-escalate">
-            <b>escalate</b> plateau or iteration limit. Wire it to a Human.
+            <b>escalate</b> plateau, iteration limit{d.escalateOnDisagreement ? ", or panel disagreement" : ""}. Wire it to a Human.
           </li>
         </ul>
       </Section>

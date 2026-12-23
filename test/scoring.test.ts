@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregate, bestIndex, combinePanel, isPlateau, isRegression, mean, median, round1, round2, weightedTotal } from "../src/core/scoring.js";
+import { aggregate, bestIndex, combinePanel, failedHardCriteria, isPlateau, isRegression, mean, median, round1, round2, weightedTotal } from "../src/core/scoring.js";
 import type { Criterion } from "../src/shared/schema.js";
 
 const rubric: Criterion[] = [
@@ -158,5 +158,30 @@ describe("bestIndex and isRegression", () => {
     expect(isRegression(8, 7.5, 0.5)).toBe(false);
     expect(isRegression(8, 7.4, 0.5)).toBe(true);
     expect(isRegression(8, 9, 0.5)).toBe(false);
+  });
+});
+
+describe("failedHardCriteria", () => {
+  const gated: Criterion[] = [
+    { id: "safety", label: "Safety", weight: 1, description: "", minScore: 8 },
+    { id: "style", label: "Style", weight: 3, description: "" },
+    { id: "facts", label: "Factual support", weight: 2, description: "", minScore: 7.5 },
+  ];
+
+  it("returns empty when all hard floors are met or equal", () => {
+    expect(failedHardCriteria(gated, { safety: 8, style: 2, facts: 7.5 })).toEqual([]);
+  });
+
+  it("flags criteria strictly below minScore even if weighted style score is high", () => {
+    expect(failedHardCriteria(gated, { safety: 7.9, style: 10, facts: 9 })).toEqual([
+      { id: "safety", label: "Safety", score: 7.9, minScore: 8 },
+    ]);
+  });
+
+  it("treats missing or non-finite scores as 0 against a hard floor", () => {
+    expect(failedHardCriteria(gated, { style: 10, facts: Number.NaN })).toEqual([
+      { id: "safety", label: "Safety", score: 0, minScore: 8 },
+      { id: "facts", label: "Factual support", score: 0, minScore: 7.5 },
+    ]);
   });
 });

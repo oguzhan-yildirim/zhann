@@ -77,6 +77,8 @@ export const CriterionSchema = z.object({
   label: z.string().max(120),
   weight: z.number().min(0).max(100).default(1),
   description: z.string().max(1000).default(""),
+  /** Hard pass/fail floor (0..10). A criterion below this blocks the gate even if the weighted total clears threshold. */
+  minScore: z.number().min(0).max(10).optional(),
 });
 export type Criterion = z.infer<typeof CriterionSchema>;
 
@@ -111,6 +113,8 @@ export const GateData = z.object({
   /** A drop larger than this versus the best version is reported as a regression. */
   regressionDelta: z.number().min(0).max(10).default(0.5),
   keepBest: z.boolean().default(true),
+  /** Route versions with wide panel disagreement straight to the escalate (Human) port instead of averaging them away. */
+  escalateOnDisagreement: z.boolean().default(false),
 });
 
 export const HumanData = z.object({

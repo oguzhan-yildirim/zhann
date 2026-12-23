@@ -15,7 +15,7 @@ import type {
   WorkPacket,
 } from "../shared/run.js";
 import { briefOf, buildJudgePrompt, judgeHostInstructions, parseJudgeReply } from "./prompts.js";
-import { bestIndex, combinePanel, isPlateau, isRegression, weightedTotal } from "./scoring.js";
+import { bestIndex, combinePanel, failedHardCriteria, isPlateau, isRegression, weightedTotal, type PanelResult } from "./scoring.js";
 import { isInside, resolveGlob } from "./glob.js";
 import { Store } from "./store.js";
 import { effectivePermissions, entryNodes, incoming, nodeById, outgoing, validateFlow } from "./validate.js";
@@ -311,22 +311,59 @@ export class Conductor {
     }
 
     const gate = nodeById(flow, gateEdge.target) as NodeOf<"gate">;
-    this.evaluateGate(flow, run, gate, version, panel.fixes);
+    this.evaluateGate(flow, run, judge, gate, version, panel);
     this.settle(flow, run);
     this.save(run);
     return { run, packet: this.packet(flow, run) };
   }
 
-  private evaluateGate(flow: Flow, run: RunState, gate: NodeOf<"gate">, version: Version, fixes: string[]) {
+  private evaluateGate(flow: Flow, run: RunState, judge: NodeOf<"judge">, gate: NodeOf<"gate">, version: Version, panel: PanelResult) {
     const g = gate.data;
+    const fixes = panel.fixes;
     const scored = run.versions.filter((v) => typeof v.score === "number");
     const prevBestVersion = run.bestVersion ? run.versions.find((v) => v.n === run.bestVersion) : undefined;
     const prevBest = prevBestVersion?.score;
     const score = version.score!;
+    const hardFailures = failedHardCriteria(judge.data.rubric, panel.criteria);
+    if (hardFailures.length) {
+      version.flags.push("hard-fail");
+      this.log(run, {
+        type: "gate.hard_fail",
+        nodeId: gate.id,
+        message: `Hard gate failed on ${hardFailures.map((h) => `${h.label} (${h.score} < ${h.minScore})`).join(", ")}.`,
+        data: { hardFailures },
+      });
+    }
     this.updateBest(run);
     const best = run.versions.find((v) => v.n === run.bestVersion);
 
-    if (score >= g.threshold) {
+    const feedback: Feedback = {
+      source: "judge",
+      iteration: run.iteration,
+      score,
+      threshold: g.threshold,
+      fixes,
+      bestVersion: g.keepBest && best ? { n: best.n, score: best.score, files: best.files.map((f) => f.snapshot ?? f.path) } : undefined,
+      hardFailures: hardFailures.length ? hardFailures : undefined,
+      disagreement: panel.disagreement ? { spread: panel.spread, limit: judge.data.disagreement } : undefined,
+    };
+
+    if (g.escalateOnDisagreement && panel.disagreement) {
+      const target = this.follow(flow, gate.id, "escalate");
+      this.log(run, {
+        type: "gate.disagreement",
+        nodeId: gate.id,
+        message: `Panel disagreement (spread ${panel.spread} > ${judge.data.disagreement})${target ? ": routing to human review instead of averaging." : "; no escalate path wired."}`,
+        data: { spread: panel.spread, limit: judge.data.disagreement },
+      });
+      if (target) {
+        run.cursor = target;
+        run.pendingFeedback = feedback;
+        return;
+      }
+    }
+
+    if (score >= g.threshold && hardFailures.length === 0) {
       version.flags.push("passed");
       run.shippedVersion = version.n;
       this.log(run, { type: "gate.pass", nodeId: gate.id, message: `Version ${version.n} passed with ${score} (needs ${g.threshold}).`, data: { score } });
@@ -345,17 +382,10 @@ export class Conductor {
         message: `Regression: version ${version.n} scored ${score}, below the best ${prevBest} (version ${prevBestVersion!.n}).`,
         data: { from: prevBest, to: score, best: prevBestVersion!.n },
       });
+      if (g.keepBest && prevBestVersion) {
+        feedback.regression = { from: prevBest!, to: score, restoreVersion: prevBestVersion.n };
+      }
     }
-
-    const feedback: Feedback = {
-      source: "judge",
-      iteration: run.iteration,
-      score,
-      threshold: g.threshold,
-      fixes,
-      bestVersion: g.keepBest && best ? { n: best.n, score: best.score, files: best.files.map((f) => f.snapshot ?? f.path) } : undefined,
-      regression: regression && g.keepBest && prevBestVersion ? { from: prevBest!, to: score, restoreVersion: prevBestVersion.n } : undefined,
-    };
 
     if (scored.length >= g.maxIterations) {
       this.log(run, {
@@ -392,14 +422,21 @@ export class Conductor {
     }
 
     const retry = this.follow(flow, gate.id, "retry");
-    this.log(run, { type: "gate.retry", nodeId: gate.id, message: `Version ${version.n} scored ${score}; sending ${fixes.length} fix(es) back.` });
+    this.log(run, {
+      type: "gate.retry",
+      nodeId: gate.id,
+      message: hardFailures.length
+        ? `Version ${version.n} scored ${score} but missed ${hardFailures.length} hard gate(s); sending ${fixes.length} fix(es) back.`
+        : `Version ${version.n} scored ${score}; sending ${fixes.length} fix(es) back.`,
+    });
     run.pendingFeedback = feedback;
     run.cursor = retry;
     if (!retry) this.finish(run, "stopped", `Version ${version.n} failed the gate with ${score}/10 and there is no retry path.`);
   }
 
   private updateBest(run: RunState) {
-    const idx = bestIndex(run.versions.map((v) => v.score));
+    const clean = run.versions.some((v) => typeof v.score === "number" && !v.flags.includes("hard-fail"));
+    const idx = bestIndex(run.versions.map((v) => (clean && v.flags.includes("hard-fail") ? undefined : v.score)));
     for (const v of run.versions) v.flags = v.flags.filter((f) => f !== "best");
     if (idx >= 0) {
       run.bestVersion = run.versions[idx].n;

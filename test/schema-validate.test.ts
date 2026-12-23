@@ -43,6 +43,7 @@ describe("schema", () => {
       plateauEpsilon: 0.2,
       regressionDelta: 0.5,
       keepBest: true,
+      escalateOnDisagreement: false,
     });
     expect(node(f, "h", "human").data.prompt).toMatch(/decide/);
   });

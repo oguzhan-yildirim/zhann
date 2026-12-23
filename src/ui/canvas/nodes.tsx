@@ -207,6 +207,11 @@ export const JudgeNode = memo(function JudgeNode({ data, selected }: NodeProps<Z
         {n.data.rubric.slice(0, 4).map((c) => (
           <li key={c.id}>
             <span>{c.label}</span>
+            {typeof c.minScore === "number" && (
+              <em className="zn__floor" title={`Hard gate: must score at least ${c.minScore}/10`}>
+                ≥{c.minScore}
+              </em>
+            )}
             <b>{Math.round((c.weight / total) * 100)}%</b>
           </li>
         ))}

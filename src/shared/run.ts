@@ -24,7 +24,7 @@ export interface Version {
   flags: VersionFlag[];
 }
 
-export type VersionFlag = "best" | "regression" | "plateau" | "disagreement" | "passed" | "human-approved";
+export type VersionFlag = "best" | "regression" | "plateau" | "disagreement" | "hard-fail" | "passed" | "human-approved";
 
 export interface Verdict {
   judge: number; // 1..panel
@@ -50,6 +50,8 @@ export interface RunEvent {
     | "gate.plateau"
     | "gate.exhausted"
     | "gate.regression"
+    | "gate.hard_fail"
+    | "gate.disagreement"
     | "human.waiting"
     | "human.decided"
     | "run.finished";
@@ -89,6 +91,8 @@ export interface Feedback {
   fixes: string[];
   bestVersion?: { n: number; score?: number; files: string[] };
   regression?: { from: number; to: number; restoreVersion: number };
+  hardFailures?: { id: string; label: string; score: number; minScore: number }[];
+  disagreement?: { spread: number; limit: number };
   plateau?: boolean;
   note?: string;
 }

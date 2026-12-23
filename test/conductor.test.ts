@@ -481,4 +481,70 @@ describe("conductor: other paths", () => {
     expect(second.context).toBe("verdict");
     expect(c.submitWork(run.id, "b", {}).packet).toMatchObject({ kind: "done", status: "passed", outcome: "Flow complete." });
   });
+
+  it("hard pass/fail criterion floor blocks passing on style points and keeps clean bestVersion", () => {
+    const { dir, c } = setup();
+    const flow = reference();
+    const jury = flow.nodes.find((n) => n.id === "jury") as Extract<Flow["nodes"][number], { type: "judge" }>;
+    jury.data.panel = 1;
+    jury.data.rubric = jury.data.rubric.map((r) => (r.id === "cleanliness" ? { ...r, minScore: 8 } : r));
+
+    const { run } = c.start(flow);
+    // v1: clean version (8.0 everywhere — meets hard floor >= 8, below 8.5 threshold)
+    writeRenders(dir, "v1-clean");
+    const j1 = c.submitWork(run.id, "modeler", {});
+    const v1Hash = j1.run.versions[0].hash;
+    const r1 = c.submitVerdict(run.id, "jury", v1Hash, {
+      scores: { silhouette: 8, materials: 8, lighting: 8, detail: 8, cleanliness: 8 },
+      fixes: ["Polish silhouette"],
+    });
+    expect(r1.run.bestVersion).toBe(1);
+    expect(r1.run.versions[0].flags).not.toContain("hard-fail");
+
+    // v2: high weighted total (9.15 >= 8.5!) BUT cleanliness = 5.0 < minScore 8 -> BLOCKED
+    writeRenders(dir, "v2-hardfail");
+    const j2 = c.submitWork(run.id, "modeler", {});
+    const v2Hash = j2.run.versions[1].hash;
+    const r2 = c.submitVerdict(run.id, "jury", v2Hash, {
+      scores: { silhouette: 10, materials: 10, lighting: 10, detail: 9.5, cleanliness: 5 },
+      fixes: ["Fix z-fighting on outer ring"],
+    });
+    expect(r2.run.status).toBe("running");
+    expect(r2.run.versions[1].score).toBeGreaterThanOrEqual(8.5);
+    expect(r2.run.versions[1].flags).toContain("hard-fail");
+    expect(r2.run.versions[1].flags).not.toContain("passed");
+    expect(r2.run.bestVersion).toBe(1); // clean v1 stays best over hard-failing v2
+    expect(r2.run.events.some((e) => e.type === "gate.hard_fail")).toBe(true);
+    const work = asWork(r2.packet);
+    expect(work.feedback?.hardFailures).toEqual([{ id: "cleanliness", label: "Clean geometry", score: 5, minScore: 8 }]);
+
+    // v3: clears both weighted threshold and hard floor -> passes
+    writeRenders(dir, "v3-pass");
+    const j3 = c.submitWork(run.id, "modeler", {});
+    const v3Hash = j3.run.versions[2].hash;
+    const r3 = c.submitVerdict(run.id, "jury", v3Hash, {
+      scores: { silhouette: 9, materials: 9, lighting: 8.8, detail: 8.7, cleanliness: 8.5 },
+      fixes: [],
+    });
+    expect(r3.run.status).toBe("passed");
+    expect(r3.run.shippedVersion).toBe(3);
+  });
+
+  it("escalateOnDisagreement routes wide panel spread straight to Human instead of auto-passing", () => {
+    const { dir, c } = setup();
+    const flow = reference();
+    const gate = flow.nodes.find((n) => n.id === "gate") as Extract<Flow["nodes"][number], { type: "gate" }>;
+    gate.data.escalateOnDisagreement = true;
+
+    const { run } = c.start(flow);
+    // Spread = 9.5 - 6.5 = 3.0 > disagreement limit 1.5, even though median is 8.6 >= 8.5!
+    const res = iterate(c, dir, run.id, "split-panel", [9.5, 8.6, 6.5]);
+    expect(res.run.status).toBe("waiting_human");
+    expect(res.run.cursor).toBe("director");
+    expect(res.packet.kind).toBe("human");
+    expect(res.run.versions[0].flags).toContain("disagreement");
+    expect(res.run.versions[0].flags).not.toContain("passed");
+    expect(res.run.events.some((e) => e.type === "gate.disagreement")).toBe(true);
+    expect(res.run.pendingFeedback?.disagreement).toEqual({ spread: 3, limit: 1.5 });
+  });
 });
