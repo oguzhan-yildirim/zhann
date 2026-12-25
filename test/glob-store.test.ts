@@ -230,7 +230,7 @@ describe("Ops flows", () => {
     const st = ops.state();
     expect(st.flow?.id).toBe("code-change-review");
     expect(st.validation?.ok).toBe(true);
-    expect(st.templates).toHaveLength(4);
+    expect(st.templates).toHaveLength(7);
     expect(st.capabilities.map((c) => c.target)).toEqual(["claude", "codex", "cursor", "antigravity", "gemini"]);
     expect(ops.state("missing").flow).toBeNull();
   });

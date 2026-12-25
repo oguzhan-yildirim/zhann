@@ -7,7 +7,7 @@ import type { RunState, RunSummary, Verdict, Version, VersionFlag } from "../sha
 import type { ArtifactPreview, Bridge, CompileTargetResult, RemoteSkillHit, ReplayResult, RunPayload, StudioState, SuiteStatus } from "./bridge.js";
 
 const STORAGE_KEY = "zhann-playground-v1";
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 
 interface MilestoneSpec {
   n: number;
@@ -532,6 +532,16 @@ export function resetPlaygroundStorage() {
   } catch {
     // ignore
   }
+}
+
+export function importSharedFlowIntoStorage(flow: Flow): string {
+  const stored = loadStored();
+  const updated: Flow = { ...flow, meta: { ...flow.meta, updatedAt: new Date().toISOString() } };
+  const idx = stored.flows.findIndex((f) => f.id === updated.id);
+  if (idx >= 0) stored.flows[idx] = updated;
+  else stored.flows.unshift(updated);
+  persist(stored);
+  return updated.id;
 }
 
 function summarizeRun(r: RunState): RunSummary {

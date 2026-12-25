@@ -39,8 +39,8 @@ describe("zhann CLI (dist/server.js)", () => {
 
   it("--version and -v print the version", () => {
     const dir = project();
-    expect(cli(["--version"], dir)).toMatchObject({ code: 0, stdout: "1.4.0\n" });
-    expect(cli(["-v"], dir).stdout.trim()).toBe("1.4.0");
+    expect(cli(["--version"], dir)).toMatchObject({ code: 0, stdout: "1.5.0\n" });
+    expect(cli(["-v"], dir).stdout.trim()).toBe("1.5.0");
   });
 
   it("--help prints usage", () => {
@@ -53,10 +53,18 @@ describe("zhann CLI (dist/server.js)", () => {
     expect(r.stdout).not.toContain("\x1b["); // no colour when not a TTY
   });
 
-  it("templates --json lists the four templates", () => {
+  it("templates --json lists the seven templates", () => {
     const r = cli(["templates", "--json"], project());
     expect(r.code).toBe(0);
-    expect(JSON.parse(r.stdout).map((t: { id: string }) => t.id)).toEqual(["reference-to-3d", "code-change-review", "series-audit", "research-fact-check"]);
+    expect(JSON.parse(r.stdout).map((t: { id: string }) => t.id)).toEqual([
+      "reference-to-3d",
+      "code-change-review",
+      "pr-security-audit",
+      "ui-design-to-code",
+      "citation-gated-research",
+      "series-audit",
+      "research-fact-check",
+    ]);
   });
 
   it("init creates a flow, validate passes, compile --write writes Claude files", () => {

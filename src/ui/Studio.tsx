@@ -5,6 +5,7 @@ import {
   ChevronDown,
   CircleDashed,
   Code2,
+  Download,
   FolderOpen,
   History,
   Moon,
@@ -14,6 +15,7 @@ import {
   Sun,
   Trash2,
   Undo2,
+  Upload,
   CircleCheck,
   CircleX,
   TriangleAlert,
@@ -23,6 +25,7 @@ import {
 } from "lucide-react";
 import type { Flow, NodeType } from "../shared/schema.js";
 import type { RunSummary } from "../shared/run.js";
+import { exportFlowJson, importFlowJson } from "../core/share.js";
 import { validateFlow, type Issue } from "../core/validate.js";
 import type { Bridge, RunPayload, StudioState, ArtifactPreview, SuiteStatus } from "./bridge.js";
 import { Canvas, type Selection } from "./canvas/Canvas.js";
@@ -40,6 +43,7 @@ interface StudioProps {
   initialRunId: string | null;
   theme: "light" | "dark";
   onToggleTheme?: () => void;
+  onFlowChange?: (flow: Flow | null) => void;
 }
 
 export function Studio(props: StudioProps) {
@@ -58,8 +62,9 @@ interface Toast {
 
 const ACTIVE = new Set(["running", "waiting_human"]);
 
-function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, onToggleTheme }: StudioProps) {
+function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, onToggleTheme, onFlowChange }: StudioProps) {
   const rf = useReactFlow();
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const [st, setSt] = useState<StudioState | null>(null);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "dirty" | "saving" | "error">("saved");
@@ -195,6 +200,39 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
       }
     },
     [bridge, toast]
+  );
+
+  useEffect(() => {
+    onFlowChange?.(flow);
+  }, [flow, onFlowChange]);
+
+  const exportCurrentFlow = useCallback(() => {
+    if (!flow) return;
+    setMenu(null);
+    const json = exportFlowJson(flow);
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${flow.id}.zhann.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`Exported ${flow.id}.zhann.json`);
+  }, [flow, toast]);
+
+  const importJsonFile = useCallback(
+    async (file: File) => {
+      try {
+        const raw = await file.text();
+        const parsed = importFlowJson(raw);
+        await bridge.call("app_save_flow", { flow: parsed });
+        await loadState(parsed.id);
+        toast(`Imported "${parsed.name}"`);
+      } catch (e) {
+        toast(`Import failed: ${e instanceof Error ? e.message : String(e)}`, true);
+      }
+    },
+    [bridge, loadState, toast]
   );
 
   useEffect(() => {
@@ -502,6 +540,14 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
               <button type="button" className="menu__item" onClick={() => (setMenu(null), setDialog("templates"))}>
                 <Plus size={13} /> New flow…
               </button>
+              <button type="button" className="menu__item" onClick={() => (setMenu(null), importInputRef.current?.click())}>
+                <Upload size={13} /> Import .zhann.json…
+              </button>
+              {flow && (
+                <button type="button" className="menu__item" onClick={exportCurrentFlow}>
+                  <Download size={13} /> Export .zhann.json
+                </button>
+              )}
               {flow && (
                 <button type="button" className="menu__item menu__item--danger" onClick={() => void deleteFlow()}>
                   <Trash2 size={13} /> Delete this flow
@@ -509,6 +555,17 @@ function StudioInner({ bridge, projectDir, initialFlowId, initialRunId, theme, o
               )}
             </div>
           )}
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,.zhann.json,application/json"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void importJsonFile(file);
+            }}
+          />
         </div>
         {flow && (
           <span className={`savestate savestate--${saveState}`} title={saveState === "error" ? "Save failed" : undefined}>

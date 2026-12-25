@@ -17,7 +17,7 @@
     <a href="https://github.com/sponsors/oguzhan-yildirim"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ff6b8b?logo=githubsponsors&logoColor=white" alt="Sponsor" /></a>
   </p>
   <p>
-    <a href="https://oguzhan-yildirim.github.io/zhann/"><img src="https://img.shields.io/badge/%E2%96%B6%20Try%20zhann%20Studio%20Live%20in%20Browser-No%20Install%20%C2%B7%2067--Rev%20Demo-9b8cff?style=for-the-badge" alt="Try zhann Studio Live in Browser" /></a>
+    <a href="https://oguzhan-yildirim.github.io/zhann/"><img src="https://img.shields.io/badge/%E2%96%B6%20Try%20zhann%20Studio%20Live%20in%20Browser-No%20Install%20%C2%B7%20Shareable%20%23flow%20URLs-9b8cff?style=for-the-badge" alt="Try zhann Studio Live in Browser" /></a>
   </p>
 </div>
 
@@ -60,6 +60,7 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 - **Permission bubbles:** Wrap any agent in an organic visual bubble to declare exactly which paths it may write, which shell commands or hosts it may touch, git commit/push limits, and which MCP servers it may call. Drag a node into or out of a bubble to change its permissions.
 - **Explicit context walls:** Every wire declares what crosses it — `full context`, `evidence only` (dashed teal), or `verdict only` (dotted amber). The validator refuses any graph that leaks conversation history into a judge or creates an unguarded loop.
 - **Live run drawer, side-by-side version diff, version viewer & Blackbox HTML replay:** Watch the score trajectory climb against the gate threshold and anchor, spot regressions and plateaus instantly, compare any two versions via the built-in **Diff** modal (`zhann diff` / `zhann_diff_versions`), inspect snapshotted images side-by-side with judge sub-scores, approve or send back directly, and export a **secret-redacted standalone HTML replay** in one click.
+- **Shareable `#flow=` URLs, `.zhann.json` Import/Export & 7 built-in templates:** Compress any canvas workflow straight into a `#flow=z1...` share link in the browser playground, export/import `.zhann.json` files directly in Studio, or start from 7 production templates (`reference-to-3d`, `code-change-review`, `pr-security-audit`, `ui-design-to-code`, `citation-gated-research`, `series-audit`, `research-fact-check`).
 - **Unified Suite Control Plane (`Suite` button):** Integrates the 5 sibling tools organically into the canvas — **MCP X-Ray** token/security posture on Permission Bubbles, **Skill Doctor** & **Find My Skill** `SKILL.md` attachments and hygiene checks on Agent nodes, **MCP Switchboard** 5-host readiness inside the Compile Dialog, and **Agent Blackbox** redacted HTML replays in the Run Panel.
 
 ---

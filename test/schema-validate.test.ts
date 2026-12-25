@@ -75,9 +75,17 @@ describe("schema", () => {
 });
 
 describe("templates", () => {
-  it("lists four templates", () => {
+  it("lists seven templates", () => {
     const ids = listTemplates().map((t) => t.id);
-    expect(ids).toEqual(["reference-to-3d", "code-change-review", "series-audit", "research-fact-check"]);
+    expect(ids).toEqual([
+      "reference-to-3d",
+      "code-change-review",
+      "pr-security-audit",
+      "ui-design-to-code",
+      "citation-gated-research",
+      "series-audit",
+      "research-fact-check",
+    ]);
     for (const t of listTemplates()) {
       expect(t.name.length).toBeGreaterThan(0);
       expect(t.tagline.length).toBeGreaterThan(0);

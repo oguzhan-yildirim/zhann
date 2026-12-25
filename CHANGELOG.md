@@ -2,6 +2,16 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.5.0] - 2026-12-25
+
+### Added
+- **Shareable Flow URLs (`#flow=z1...` / `src/core/share.ts`)**: Click **Share URL** in the live browser playground to DEFLATE-compress any workflow (nodes, Permission Bubbles, blind rubrics, hard gates, and edges) directly into a `#flow=...` URL hash. Opening the link decodes, Zod-validates (with a 128 KB safety cap), and opens the exact workflow on the canvas with zero backend.
+- **One-click `.zhann.json` Export & Import in Studio**: Export any workflow straight from the Flow menu or import a local `.zhann.json` file with strict schema validation.
+- **3 New Production Templates (7 built-in total)**:
+  - `pr-security-audit` — Zero-network repo audit bubble + 3 blind AppSec judges with a hard `>= 8.0` vulnerability gate and disagreement-to-Human escalation.
+  - `ui-design-to-code` — Responsive desktop/tablet/mobile screenshot QA graded by blind design critics with a hard `>= 7.5` accessibility & contrast floor.
+  - `citation-gated-research` — Separates knockout factual integrity (zero-weight `>= 9.0` hard gate on fabricated citations) from style and clarity weights.
+
 ## [1.4.0] - 2026-12-23
 
 ### Added
