@@ -75,13 +75,14 @@ describe("schema", () => {
 });
 
 describe("templates", () => {
-  it("lists seven templates", () => {
+  it("lists built-in templates", () => {
     const ids = listTemplates().map((t) => t.id);
     expect(ids).toEqual([
       "reference-to-3d",
       "code-change-review",
       "pr-security-audit",
       "ui-design-to-code",
+      "ui-visual-qa",
       "citation-gated-research",
       "series-audit",
       "research-fact-check",
@@ -90,6 +91,18 @@ describe("templates", () => {
       expect(t.name.length).toBeGreaterThan(0);
       expect(t.tagline.length).toBeGreaterThan(0);
     }
+  });
+
+  it("keeps visual QA calibrated, blind and free of validation warnings", () => {
+    const flow = getTemplate("ui-visual-qa");
+    expect(validateFlow(flow).issues).toEqual([]);
+    const judge = node(flow, "jury", "judge");
+    expect(judge.data.canon.length).toBeGreaterThan(0);
+    expect(judge.data.anchor?.references[0]?.kind).toBe("image");
+    expect(judge.data.rubric.find((c) => c.id === "contrast")?.minScore).toBeGreaterThan(0);
+    expect(flow.edges.filter((e) => e.target === judge.id)).toEqual([
+      expect.objectContaining({ source: "shots", context: "artifact" }),
+    ]);
   });
 
   it.each(listTemplates().map((t) => t.id))("template %s validates with zero errors", (id) => {

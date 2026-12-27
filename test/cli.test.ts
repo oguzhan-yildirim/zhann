@@ -53,7 +53,7 @@ describe("zhann CLI (dist/server.js)", () => {
     expect(r.stdout).not.toContain("\x1b["); // no colour when not a TTY
   });
 
-  it("templates --json lists the seven templates", () => {
+  it("templates --json lists the built-in templates", () => {
     const r = cli(["templates", "--json"], project());
     expect(r.code).toBe(0);
     expect(JSON.parse(r.stdout).map((t: { id: string }) => t.id)).toEqual([
@@ -61,6 +61,7 @@ describe("zhann CLI (dist/server.js)", () => {
       "code-change-review",
       "pr-security-audit",
       "ui-design-to-code",
+      "ui-visual-qa",
       "citation-gated-research",
       "series-audit",
       "research-fact-check",

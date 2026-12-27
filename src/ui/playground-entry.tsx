@@ -5,8 +5,11 @@ import "@xyflow/react/dist/style.css";
 import "./styles.css";
 import type { Flow } from "../shared/schema.js";
 import { decodeFlowHash, encodeFlowHash } from "../core/share.js";
+import { listTemplates } from "../core/templates.js";
 import { Studio } from "./Studio.js";
 import { createPlaygroundBridge, importSharedFlowIntoStorage, resetPlaygroundStorage } from "./playground.js";
+
+const templateCount = listTemplates().length;
 
 function initialTheme(): "light" | "dark" {
   try {
@@ -109,7 +112,7 @@ function PlaygroundApp() {
           LIVE PLAYGROUND · v1.5.0
         </span>
         <span className="pgbar__text">
-          {sharedNotice ?? "100% in-browser · 7 templates, shareable #flow URLs, 5-host compiler & 67-rev diff."}
+          {sharedNotice ?? `100% in-browser · ${templateCount} templates, shareable #flow URLs, 5-host compiler & 67-rev diff.`}
         </span>
         <div className="pgbar__acts">
           <button

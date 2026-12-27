@@ -568,6 +568,117 @@ const uiDesignToCode: FlowInput = {
   meta: { author: "Oğuzhan Yıldırım", tags: ["ui", "frontend", "visual-qa", "hard-gate"] },
 };
 
+const uiVisualQa: FlowInput = {
+  zhann: "1",
+  id: "ui-visual-qa",
+  name: "UI visual QA, blind jury",
+  description:
+    "Review one screen across themes, mobile and interaction states. Compare four fixed captures with an approved baseline, then verify the controls in a browser.",
+  zones: [
+    {
+      id: "frontend",
+      label: "Frontend workspace",
+      color: "#a78bfa",
+      permissions: {
+        write: ["src/**", "screenshots/current/**"],
+        shell: "allowlist",
+        shellAllow: ["npm run build", "npx playwright"],
+        network: "none",
+        git: "none",
+      },
+    },
+  ],
+  nodes: [
+    {
+      id: "brief",
+      type: "brief",
+      label: "Screen and primary action",
+      position: { x: 0, y: 155 },
+      data: { goal: "Keep the primary action easy to find and use across light and dark themes, narrow screens and keyboard navigation." },
+    },
+    {
+      id: "implementer",
+      type: "agent",
+      label: "Implement and capture",
+      zone: "frontend",
+      position: { x: 340, y: 135 },
+      data: {
+        role: "Frontend engineer",
+        instructions:
+          "Implement the screen in src/. Use the same fixture, route and 1x scale for each pass. Replace all four PNGs in screenshots/current/ after the page settles. " +
+          "Capture desktop-dark.png and desktop-light.png at 1440×900, then mobile.png at 390×844 in light mode. " +
+          "For states.png, show two 1440×900 light frames side by side. Capture keyboard focus on the primary action, then the result of clicking it. Keep an unchanged result visible if the click fails.",
+        capabilities: ["read", "write", "shell"],
+      },
+    },
+    {
+      id: "shots",
+      type: "artifact",
+      label: "Four browser captures",
+      position: { x: 700, y: 150 },
+      data: {
+        kind: "image",
+        paths: ["screenshots/current/{desktop-dark,desktop-light,mobile,states}.png"],
+        minFiles: 4,
+        snapshot: true,
+        evidence: "Two desktop themes, a narrow light view and a focus / post-click pair in states.png, read left to right.",
+      },
+    },
+    {
+      id: "jury",
+      type: "judge",
+      label: "Blind design critics",
+      position: { x: 1080, y: 120 },
+      data: {
+        persona: "an independent product designer reviewing the four browser captures",
+        canon: [
+          "The desktop themes share the same content. Mobile may stack controls or collapse navigation.",
+          "The split view in states.png is a recording convention. Compare the two frames as separate states.",
+        ],
+        anchor: {
+          label: "Approved screen",
+          score: 8.5,
+          references: [{ label: "Approved captures", path: "benchmark/{desktop-dark,desktop-light,mobile,states}.png", kind: "image" }],
+          note: "Compare each capture with the corresponding theme, viewport or state from the approved set.",
+        },
+        rubric: [
+          { id: "clipping", label: "Clipping and overlap", weight: 3, description: "Identify the view and label or control cut off, obscured or pushed off screen." },
+          { id: "contrast", label: "Contrast", weight: 3, minScore: 8, description: "Check text, icons and focus rings against both backgrounds. Flag uncertain colour pairs for measurement." },
+          { id: "targets", label: "Click targets", weight: 2, description: "Look for obscured controls and missing focus or click feedback. Flag suspected dead targets for live verification." },
+          { id: "hierarchy", label: "Visual hierarchy", weight: 2, description: "Can a first-time visitor distinguish the primary action from secondary links at both widths?" },
+        ],
+        panel: 3,
+        aggregate: "median",
+      },
+    },
+    {
+      id: "gate",
+      type: "gate",
+      label: "Visual review at 8.5",
+      position: { x: 1470, y: 130 },
+      data: { threshold: 8.5, maxIterations: 10, escalateOnDisagreement: true },
+    },
+    {
+      id: "verify",
+      type: "human",
+      label: "Live interaction check",
+      position: { x: 1470, y: 560 },
+      data: { prompt: "Review the findings. Measure contrast in both themes and try the controls by pointer and keyboard, including the primary action on mobile. Send any dead targets or contrast failures back for revision." },
+    },
+  ],
+  edges: [
+    { id: "e1", source: "brief", target: "implementer", port: "out", context: "full" },
+    { id: "e2", source: "implementer", target: "shots", port: "out", context: "full" },
+    { id: "e3", source: "shots", target: "jury", port: "out", context: "artifact" },
+    { id: "e4", source: "jury", target: "gate", port: "out", context: "verdict" },
+    { id: "e5", source: "gate", target: "implementer", port: "retry", context: "verdict" },
+    { id: "e6", source: "gate", target: "verify", port: "pass", context: "verdict" },
+    { id: "e7", source: "gate", target: "verify", port: "escalate", context: "verdict" },
+    { id: "e8", source: "verify", target: "implementer", port: "revise", context: "verdict" },
+  ],
+  meta: { tags: ["ui", "visual-qa", "accessibility"] },
+};
+
 const citationGatedResearch: FlowInput = {
   zhann: "1",
   id: "citation-gated-research",
@@ -695,6 +806,7 @@ const RAW: Record<string, { input: FlowInput; tagline: string }> = {
   "code-change-review": { input: codeReview, tagline: "Implementer plus three reviewers who only see the diff." },
   "pr-security-audit": { input: prSecurityAudit, tagline: "Zero-network AppSec audit with a >= 8.0 vulnerability hard gate." },
   "ui-design-to-code": { input: uiDesignToCode, tagline: "Responsive browser screenshots graded by blind design critics + a11y floor." },
+  "ui-visual-qa": { input: uiVisualQa, tagline: "Check both themes, mobile and click feedback against an approved baseline." },
   "citation-gated-research": { input: citationGatedResearch, tagline: "Zero-weight >= 9.0 citation knockout gate so fluent hallucinations never pass." },
   "series-audit": { input: seriesAudit, tagline: "Catch copy-paste templates across a whole batch." },
   "research-fact-check": { input: research, tagline: "Sourced report, checked by someone who did not write it." },

@@ -79,10 +79,10 @@ describe("flow sharing (URL hash & JSON import/export)", () => {
   });
 });
 
-describe("built-in template library (7 templates)", () => {
+describe("built-in template library", () => {
   it("validates cleanly and compiles to all 5 host targets for every template", () => {
     const templates = listTemplates();
-    expect(templates).toHaveLength(7);
+    expect(templates).toHaveLength(8);
 
     for (const info of templates) {
       const flow = getTemplate(info.id);

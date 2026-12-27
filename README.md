@@ -60,7 +60,7 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 - **Permission bubbles:** Wrap any agent in an organic visual bubble to declare exactly which paths it may write, which shell commands or hosts it may touch, git commit/push limits, and which MCP servers it may call. Drag a node into or out of a bubble to change its permissions.
 - **Explicit context walls:** Every wire declares what crosses it — `full context`, `evidence only` (dashed teal), or `verdict only` (dotted amber). The validator refuses any graph that leaks conversation history into a judge or creates an unguarded loop.
 - **Live run drawer, side-by-side version diff, version viewer & Blackbox HTML replay:** Watch the score trajectory climb against the gate threshold and anchor, spot regressions and plateaus instantly, compare any two versions via the built-in **Diff** modal (`zhann diff` / `zhann_diff_versions`), inspect snapshotted images side-by-side with judge sub-scores, approve or send back directly, and export a **secret-redacted standalone HTML replay** in one click.
-- **Shareable `#flow=` URLs, `.zhann.json` Import/Export & 7 built-in templates:** Compress any canvas workflow straight into a `#flow=z1...` share link in the browser playground, export/import `.zhann.json` files directly in Studio, or start from 7 production templates (`reference-to-3d`, `code-change-review`, `pr-security-audit`, `ui-design-to-code`, `citation-gated-research`, `series-audit`, `research-fact-check`).
+- **Shareable `#flow=` URLs, `.zhann.json` Import/Export & 8 built-in templates:** Compress any canvas workflow straight into a `#flow=z1...` share link in the browser playground, export/import `.zhann.json` files directly in Studio, or start from 8 production templates (`reference-to-3d`, `code-change-review`, `pr-security-audit`, `ui-design-to-code`, `ui-visual-qa`, `citation-gated-research`, `series-audit`, `research-fact-check`).
 - **Unified Suite Control Plane (`Suite` button):** Integrates the 5 sibling tools organically into the canvas — **MCP X-Ray** token/security posture on Permission Bubbles, **Skill Doctor** & **Find My Skill** `SKILL.md` attachments and hygiene checks on Agent nodes, **MCP Switchboard** 5-host readiness inside the Compile Dialog, and **Agent Blackbox** redacted HTML replays in the Run Panel.
 
 ---
@@ -135,12 +135,23 @@ npm run install:antigravity
 
 ### 3. Built-in templates
 
-Run `zhann templates` to list all four ready-to-edit shapes:
+Run `zhann templates` for the full list. Examples include the following workflows.
 
 - **`reference-to-3d`** — Concept art in, game-ready asset out; 4-angle render snapshots, 3 blind art directors, calibration anchor, ship at `8.5`.
 - **`code-change-review`** — Implementer plus 3 blind PR reviewers who only see the diff and raw test output; merge at `8.0`.
+- **`ui-visual-qa`** — Compare desktop light and dark, mobile and interaction states with an approved set. Three blind critics flag visual defects before a human checks the live controls.
 - **`series-audit`** — Batch production audited all at once to catch copy-paste templates across a set.
 - **`research-fact-check`** — Sourced report checked by a blind fact-checker who never saw the drafting thread.
+
+Start with `zhann init --template ui-visual-qa`. Put four approved captures in `benchmark/` and set their known score on the jury’s calibration anchor (default `8.5`). For each pass the implementer replaces the matching files in `screenshots/current/`.
+
+| Capture | Browser view at 1× |
+| --- | --- |
+| `desktop-dark.png` and `desktop-light.png` | The same screen at 1440×900 in each theme |
+| `mobile.png` | Light theme at 390×844 |
+| `states.png` | Two 1440×900 light frames side by side, with keyboard focus on the primary action and the result of clicking it |
+
+A contrast score below `8` blocks a visual pass even if the weighted score reaches `8.5`. At the human checkpoint, measure contrast and exercise controls with both pointer and keyboard. A screenshot alone cannot confirm that a control works.
 
 ---
 

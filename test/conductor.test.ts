@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { Conductor, ConductorError } from "../src/core/conductor.js";
 import { feedbackText } from "../src/core/prompts.js";
+import { getTemplate } from "../src/core/templates.js";
 import { Store } from "../src/core/store.js";
 import type { JudgePacket, RunState, StepPacket, WorkPacket } from "../src/shared/run.js";
 import { parseFlow, type Flow } from "../src/shared/schema.js";
@@ -546,5 +547,35 @@ describe("conductor: other paths", () => {
     expect(res.run.versions[0].flags).not.toContain("passed");
     expect(res.run.events.some((e) => e.type === "gate.disagreement")).toBe(true);
     expect(res.run.pendingFeedback?.disagreement).toEqual({ spread: 3, limit: 1.5 });
+  });
+});
+
+describe("conductor: UI visual QA", () => {
+  it.each([
+    { contrast: 7, next: "work" },
+    { contrast: 8, next: "human" },
+  ])("requires four named captures and routes a contrast score of $contrast to $next", ({ contrast, next }) => {
+    const { dir, c } = setup();
+    const { run, packet } = c.start(getTemplate("ui-visual-qa"));
+    const worker = asWork(packet).nodeId;
+    const shots = path.join(dir, "screenshots", "current");
+    fs.mkdirSync(shots, { recursive: true });
+    for (const name of ["desktop-dark", "desktop-light", "mobile", "unrelated"]) {
+      fs.writeFileSync(path.join(shots, name + ".png"), name);
+    }
+    const submit = () => c.submitWork(run.id, worker, { summary: "private worker notes" });
+    expectCode(submit, "missing-evidence");
+    fs.writeFileSync(path.join(shots, "states.png"), "states");
+    const judge = asJudge(submit().packet);
+    expect(judge.evidence).toHaveLength(4);
+    expect(judge.prompt).not.toContain("unrelated.png");
+    expect(judge.prompt).not.toContain("private worker notes");
+    expect(judge.panel).toBe(3);
+    for (let i = 0; i < judge.panel; i++) {
+      c.submitVerdict(run.id, judge.nodeId, judge.versionHash, {
+        scores: { clipping: 10, contrast, targets: 10, hierarchy: 10 },
+      });
+    }
+    expect(c.next(run.id).kind).toBe(next);
   });
 });
