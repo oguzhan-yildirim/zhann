@@ -231,7 +231,7 @@ describe("Ops flows", () => {
     expect(st.flow?.id).toBe("code-change-review");
     expect(st.validation?.ok).toBe(true);
     expect(st.templates).toHaveLength(7);
-    expect(st.capabilities.map((c) => c.target)).toEqual(["claude", "codex", "cursor", "antigravity", "gemini"]);
+    expect(st.capabilities.map((c) => c.target)).toEqual(["claude", "codex", "cursor", "antigravity", "gemini", "cline"]);
     expect(ops.state("missing").flow).toBeNull();
   });
 });

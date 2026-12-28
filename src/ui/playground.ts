@@ -1,4 +1,4 @@
-import { CAPABILITIES, TARGETS, compileFlow, type Target } from "../core/compile.js";
+import { CAPABILITIES, DISCOVERABLE_TARGETS, TARGETS, compileFlow, type Target } from "../core/compile.js";
 import { round2 } from "../core/scoring.js";
 import { blankFlow, getTemplate, listTemplates } from "../core/templates.js";
 import { validateFlow } from "../core/validate.js";
@@ -632,7 +632,7 @@ function buildSandboxSuite(flow: Flow | null): SuiteStatus {
       { name: "blender-hardsurface-modeling", description: "Non-destructive bevel, boolean & weighted normal workflow", source: "antigravity", scopeLabel: "Sandbox", path: "skills/blender-hardsurface-modeling/SKILL.md", estimatedTokens: 1380, issues: [] },
       { name: "zhann", description: "Visual multi-agent canvas, blind judges & score gates", source: "antigravity-plugin", scopeLabel: "Plugin", path: "skills/zhann/SKILL.md", estimatedTokens: 960, issues: [] },
     ],
-    hostReadiness: TARGETS.map((t) => ({
+    hostReadiness: DISCOVERABLE_TARGETS.map((t) => ({
       target: t,
       name: CAPABILITIES[t].name,
       configDetected: true,

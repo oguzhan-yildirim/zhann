@@ -94,6 +94,16 @@ describe("zhann CLI (dist/server.js)", () => {
     expect(JSON.parse(again.stdout)[0].written.every((w: { action: string }) => w.action === "unchanged")).toBe(true);
   });
 
+  it("compile --target cline writes a workspace rule and a manual MCP snippet", () => {
+    const dir = project();
+    expect(cli(["init"], dir).code).toBe(0);
+    const result = cli(["compile", "reference-to-3d", "--target", "cline", "--write"], dir);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("ZHANN_JUDGE_CMD");
+    expect(fs.existsSync(path.join(dir, ".clinerules/zhann-reference-to-3d.md"))).toBe(true);
+    expect(fs.existsSync(path.join(dir, ".zhann/out/cline/mcp.json"))).toBe(true);
+  });
+
   it("init honours --template, --project and --json", () => {
     const dir = project();
     const other = project();

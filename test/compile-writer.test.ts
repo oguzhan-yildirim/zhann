@@ -45,6 +45,7 @@ describe("compileFlow paths per target", () => {
     cursor: [".cursor/rules/zhann-reference-to-3d.mdc", ".cursor/mcp.json"],
     antigravity: [".agents/plugins/zhann/plugin.json", ".agents/plugins/zhann/mcp_config.json", ".agents/plugins/zhann/skills/zhann-reference-to-3d/SKILL.md"],
     gemini: ["GEMINI.md", ".gemini/commands/zhann/reference-to-3d.toml", ".gemini/settings.json"],
+    cline: [".clinerules/zhann-reference-to-3d.md", ".zhann/out/cline/mcp.json"],
   };
 
   it.each([...TARGETS])("%s", (target) => {
@@ -75,6 +76,65 @@ describe("compileFlow paths per target", () => {
     const toml = file(compileFlow(reference(), "codex", { server }).files, ".zhann/out/codex/config.toml").content;
     expect(toml).toContain('command = "node"');
     expect(toml).toContain('args = ["/opt/zhann/dist/server.js", "--stdio"]');
+  });
+});
+
+describe("Cline output", () => {
+  const rule = ".clinerules/zhann-reference-to-3d.md";
+  const snippet = ".zhann/out/cline/mcp.json";
+
+  it("keeps judges outside the conversation and leaves MCP registration to the user", () => {
+    const { files, notes } = compileFlow(reference(), "cline");
+    const text = file(files, rule).content;
+    expect(text).toContain("zhann_run_judges");
+    expect(text).toContain("ZHANN_JUDGE_CMD");
+    expect(text).toContain("Never tell a judge about earlier attempts or scores");
+    expect(text).toContain("permission bubble");
+    expect(notes.join(" ")).toContain(".roo/rules/");
+    const dir = project();
+    expect(writeCompiled(dir, files, true).map((o) => o.action)).toEqual(["created", "created"]);
+    expect(fs.readdirSync(dir)).toEqual([]);
+    expect(writeCompiled(dir, files).map((o) => o.action)).toEqual(["created", "created"]);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, snippet), "utf8")).mcpServers.zhann).toEqual({
+      command: "npx", args: ["-y", "zhann", "--stdio"],
+    });
+    expect(writeCompiled(dir, files).every((o) => o.action === "unchanged")).toBe(true);
+  });
+
+  it("leaves a legacy single-file .clinerules intact and writes no partial snippet", () => {
+    const dir = project();
+    fs.writeFileSync(path.join(dir, ".clinerules"), "Existing rules");
+    expect(() => writeCompiled(dir, compileFlow(reference(), "cline").files)).toThrow();
+    expect(fs.readFileSync(path.join(dir, ".clinerules"), "utf8")).toBe("Existing rules");
+    expect(fs.existsSync(path.join(dir, snippet))).toBe(false);
+  });
+
+  it("rejects an invalid snippet before writing the rule", () => {
+    const dir = project();
+    fs.mkdirSync(path.dirname(path.join(dir, snippet)), { recursive: true });
+    fs.writeFileSync(path.join(dir, snippet), "{ broken");
+    expect(() => writeCompiled(dir, compileFlow(reference(), "cline").files)).toThrow(/not valid JSON/);
+    expect(fs.readFileSync(path.join(dir, snippet), "utf8")).toBe("{ broken");
+    expect(fs.existsSync(path.join(dir, rule))).toBe(false);
+  });
+
+  it("preserves adjacent rules, hand-written text and other servers on recompile", () => {
+    const dir = project();
+    fs.mkdirSync(path.join(dir, ".clinerules"));
+    fs.writeFileSync(path.join(dir, ".clinerules/team.md"), "Team rules");
+    fs.writeFileSync(path.join(dir, rule), "Local notes\n");
+    fs.mkdirSync(path.dirname(path.join(dir, snippet)), { recursive: true });
+    fs.writeFileSync(path.join(dir, snippet), JSON.stringify({ mcpServers: { other: { command: "other" } } }));
+    const flow = reference();
+    writeCompiled(dir, compileFlow(flow, "cline").files);
+    flow.name = "Updated flow";
+    writeCompiled(dir, compileFlow(flow, "cline").files);
+    const text = fs.readFileSync(path.join(dir, rule), "utf8");
+    expect(text.startsWith("Local notes\n")).toBe(true);
+    expect(text.match(/# zhann flow:/g)).toHaveLength(1);
+    expect(text).toContain("# zhann flow: Updated flow");
+    expect(fs.readFileSync(path.join(dir, ".clinerules/team.md"), "utf8")).toBe("Team rules");
+    expect(JSON.parse(fs.readFileSync(path.join(dir, snippet), "utf8")).mcpServers.other).toEqual({ command: "other" });
   });
 });
 

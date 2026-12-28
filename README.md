@@ -4,7 +4,7 @@
   <p><strong>Design multi-agent workflows on a visual canvas. Let a blind jury decide when it ships.</strong></p>
   <p>
     Permission bubbles · Blind judges · Score gates with plateau &amp; regression detection · Human-only checkpoints<br/>
-    Compiles to <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong>, and <strong>Gemini CLI</strong> — zero API keys, zero telemetry.
+    Compiles to <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong>, <strong>Gemini CLI</strong>, and <strong>Cline / Roo Code</strong> — zero API keys, zero telemetry.
   </p>
 
   <p>
@@ -65,7 +65,7 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 
 ---
 
-## One canvas, five platforms
+## One canvas, six compiler targets
 
 `zhann` uses **your existing AI coding agent** — no duplicate runtime, no extra API keys. Draw once, compile to native files (JSON files are merged safely; `AGENTS.md`/`GEMINI.md` sections update cleanly between markers):
 
@@ -76,6 +76,9 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 | **Codex** | `AGENTS.md` (marked section), `.zhann/out/codex/config.toml`, custom prompt | External runner (`ZHANN_JUDGE_CMD`) | Sandbox mode | Browser (`zhann studio`) |
 | **Cursor** | `.cursor/rules/zhann-*.mdc`, `.cursor/mcp.json` | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
 | **Gemini CLI** | `GEMINI.md` (marked section), `.gemini/commands/zhann/*.toml`, `.gemini/settings.json` | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
+| **Cline / Roo Code** | `.clinerules/zhann-*.md` (marked section), `.zhann/out/cline/mcp.json` (snippet) | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
+
+Run `zhann compile <flow> --target cline --write` to generate a [Cline workspace rule](https://docs.cline.bot/customization/cline-rules). For [Roo Code](https://github.com/RooCodeInc/Roo-Code/blob/main/apps/docs/docs/features/custom-instructions.md), copy the generated Markdown file into `.roo/rules/`. Copy only the `zhann` entry from `.zhann/out/cline/mcp.json` into `mcpServers` in the extension’s [MCP settings](https://docs.cline.bot/mcp/mcp-overview). The compiler leaves those settings untouched. If `.clinerules` is a single file, move its contents into a Markdown file in a `.clinerules/` directory before compiling.
 
 > **Honest fallback:** Hosts without isolated sub-agents never fake blindness in the same chat. Set `ZHANN_JUDGE_CMD` (for example `claude -p`, `codex exec --sandbox read-only -`, or `gemini -p`) and `zhann_run_judges` runs each judge in its own clean process.
 
@@ -97,7 +100,7 @@ npx -y zhann studio reference-to-3d
 # Validate blind walls, loops, and permissions
 npx -y zhann validate reference-to-3d
 
-# Preview or write native configs for all 5 platforms
+# Preview or write native configs for all targets
 npx -y zhann compile reference-to-3d --target all
 npx -y zhann compile reference-to-3d --target claude --write
 
@@ -173,7 +176,7 @@ Or in `.mcp.json` / `.cursor/mcp.json` / `.gemini/settings.json`:
 | `zhann_open_studio` | Opens the interactive MCP App canvas (or directs terminal hosts to `npx zhann studio`) |
 | `zhann_list_flows` / `zhann_create_flow` / `zhann_get_flow` / `zhann_save_flow` | Manage `.zhann/flows/*.zhann.json` graphs |
 | `zhann_validate_flow` | Lint blind-judge leaks, unguarded loops, privileged judges, missing anchors, and bubble mismatches |
-| `zhann_compile_flow` | Preview or write native files for any subset of the 5 platforms |
+| `zhann_compile_flow` | Preview or write native files for any subset of targets |
 | `zhann_start_run` / `zhann_next_step` | Start or resume a conductor-owned run |
 | `zhann_submit_work` | Collect declared evidence globs, verify SHA-256 freshness, snapshot files, advance to judge |
 | `zhann_submit_verdict` | Record one blind judge verdict bound to `versionHash`, aggregate panel, evaluate gate |
@@ -192,7 +195,7 @@ Human checkpoints (`zhann approve <runId> <nodeId>` / `zhann revise <runId> <nod
 - **Zero telemetry, zero cloud calls, zero API keys.** Everything lives locally under `<project>/.zhann/`.
 - **Strict localhost Studio:** binds only to `127.0.0.1`, validates `Host` and `Origin` (blocking DNS rebinding), requires a per-session random token, and restricts `/api/call` to the `app_*` allowlist.
 - **Project boundary enforcement:** `resolveProjectDir` rejects `/` and `$HOME` and requires a real project marker (`.git`, `package.json`, `AGENTS.md`, `.zhann`, etc.). Set `ZHANN_LOCK_PROJECT=1` to pin every call strictly to one folder.
-- **Verified with 192 automated tests** covering schema/validation, scoring math, full conductor lifecycles, all 5 compilers, safe JSON/marker writers, Suite discovery, Blackbox replay redaction, project boundaries, MCP protocol E2E, HTTP bridge security, and the compiled CLI.
+- **Automated tests** cover schema/validation, scoring math, full conductor lifecycles, all compiler targets, safe JSON/marker writers, Suite discovery, Blackbox replay redaction, project boundaries, MCP protocol E2E, HTTP bridge security, and the compiled CLI.
 
 See [SECURITY.md](SECURITY.md) for the full threat model.
 

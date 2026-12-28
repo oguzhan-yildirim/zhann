@@ -243,7 +243,7 @@ export function createZhannServer(options: CreateServerOptions): McpServer {
         "Compile a validated flow into native config files for Claude Code, Codex, Cursor, Antigravity, and Gemini CLI (sub-agents, permission rules, playbooks, and MCP registration). Previews file diffs by default; pass write=true to apply non-destructive JSON merges and marker-scoped Markdown updates.",
       inputSchema: {
         flowId: z.string().describe("Validated flow id to compile"),
-        targets: z.array(TargetEnum).optional().describe("Subset of targets to compile: claude, codex, cursor, antigravity, gemini (defaults to all five)"),
+        targets: z.array(TargetEnum).optional().describe(`Subset of targets to compile: ${TARGETS.join(", ")} (defaults to all)`),
         write: z.boolean().optional().describe("Set true to write merged files to disk; omit or false for dry-run preview"),
         projectDir: projectDirArg,
       },

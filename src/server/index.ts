@@ -50,7 +50,7 @@ ${C.bold("Usage")}
   zhann init [--template id]    Create a flow in .zhann/flows (templates: zhann templates)
   zhann templates               List built-in templates
   zhann validate <flow>         Lint a flow (flow id or path to a .json file)
-  zhann compile <flow> --target claude,codex,cursor,antigravity,gemini|all [--write]
+  zhann compile <flow> --target ${TARGETS.join(",")}|all [--write]
   zhann runs                    List recent runs
   zhann run <runId>             Show a run's score history
   zhann diff <runId> <vA> <vB>  Compare scores and evidence between versions (e.g. v1 v2)
