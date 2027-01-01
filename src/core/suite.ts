@@ -12,7 +12,7 @@ import type {
   SuiteToolId,
   SuiteToolStatus,
 } from "../shared/suite.js";
-import { CAPABILITIES, TARGETS, type Target } from "./compile.js";
+import { CAPABILITIES, DISCOVERABLE_TARGETS, type Target } from "./compile.js";
 import { isInside } from "./glob.js";
 
 export interface SuiteScanOptions {
@@ -597,7 +597,7 @@ export function scanSuite(opts: SuiteScanOptions): SuiteStatus {
     }
   }
   const reqList = [...requiredServers].sort();
-  const hostReadiness: HostReadiness[] = TARGETS.map((target) => {
+  const hostReadiness: HostReadiness[] = DISCOVERABLE_TARGETS.map((target) => {
     const configured = mcpServers.filter((s) => s.hosts.includes(target)).map((s) => s.name);
     const cfgLower = new Set(configured.map((s) => s.toLowerCase()));
     const missing = reqList.filter((r) => !cfgLower.has(r.toLowerCase()));

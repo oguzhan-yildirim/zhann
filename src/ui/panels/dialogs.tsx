@@ -108,7 +108,7 @@ export function CompileDialog({
         <header className="modal__head">
           <div>
             <span className="modal__kind">COMPILE</span>
-            <h3>One canvas, five agents</h3>
+            <h3>Compile for {capabilities.length} agents</h3>
           </div>
           <button type="button" className="iconbtn" onClick={onClose} aria-label="Close">
             <X size={16} />
@@ -191,7 +191,7 @@ export function CompileDialog({
         <footer className="modal__foot">
           <span className="muted small">Writes into {bridge.mode === "http" ? "this project" : "the project folder"}. JSON is merged, never clobbered.</span>
           <button type="button" className="btn btn--ghost" disabled={busy || !!error} onClick={() => write(true)}>
-            Write all five
+            Write all ({capabilities.length})
           </button>
           <button type="button" className="btn btn--primary" disabled={busy || !!error} onClick={() => write(false)}>
             <Check size={14} /> Write {cap?.name} files
@@ -209,6 +209,11 @@ const HOST_RUN: { name: string; setup: (id: string) => string; start: (id: strin
   { name: "Codex", setup: () => "# paste .zhann/out/codex/config.toml into ~/.codex/config.toml", start: (id) => `Run the zhann flow "${id}"` },
   { name: "Cursor", setup: () => "# .cursor/mcp.json is written by Compile", start: (id) => `Run the zhann flow "${id}"` },
   { name: "Antigravity", setup: () => "# .agents/plugins/zhann is written by Compile", start: (id) => `Run the zhann flow "${id}"` },
+  {
+    name: "Cline / Roo Code",
+    setup: () => "# copy the zhann entry from .zhann/out/cline/mcp.json into your extension's mcpServers",
+    start: (id) => `Run the zhann flow "${id}"`,
+  },
   { name: "Gemini CLI", setup: () => "# .gemini/settings.json is written by Compile", start: (id) => `/zhann:${id}` },
 ];
 

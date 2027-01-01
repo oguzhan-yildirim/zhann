@@ -2,8 +2,12 @@ import type { Flow, FlowNode, NodeOf, Permissions } from "../shared/schema.js";
 import { effectivePermissions, zoneOf } from "./validate.js";
 import { briefOf } from "./prompts.js";
 
-export const TARGETS = ["claude", "codex", "cursor", "antigravity", "gemini"] as const;
+export const TARGETS = ["claude", "codex", "cursor", "antigravity", "gemini", "cline"] as const;
 export type Target = (typeof TARGETS)[number];
+
+// Cline's extension settings live outside the project. The exported snippet
+// alone cannot tell Studio whether the server has actually been registered.
+export const DISCOVERABLE_TARGETS = TARGETS.filter((target) => target !== "cline");
 
 export type WriteMode = "replace" | "merge-json" | "merge-markers";
 
@@ -76,6 +80,15 @@ export const CAPABILITIES: Record<Target, Capability> = {
     permissions: "prompt",
     canvas: "studio",
     summary: "The playbook becomes a Cursor rule; the conductor is registered in .cursor/mcp.json. Blind judges run through ZHANN_JUDGE_CMD.",
+  },
+  cline: {
+    target: "cline",
+    name: "Cline / Roo Code",
+    subagents: "runner",
+    agentTools: "prompt",
+    permissions: "prompt",
+    canvas: "studio",
+    summary: "Cline loads the playbook from .clinerules/. Register the MCP snippet manually and set ZHANN_JUDGE_CMD for blind judges.",
   },
   gemini: {
     target: "gemini",
@@ -389,6 +402,38 @@ function compileCodex(flow: Flow, opts: CompileOptions): CompileResult {
   };
 }
 
+function compileCline(flow: Flow, opts: CompileOptions): CompileResult {
+  const rule = `zhann-${flow.id}.md`;
+  return {
+    target: "cline",
+    targetName: CAPABILITIES.cline.name,
+    files: [
+      {
+        path: `.clinerules/${rule}`,
+        content: [
+          `Apply this playbook only when asked to run, resume or check the zhann flow "${flow.id}".`,
+          "Keep conversation history, worker notes and previous scores out of every judge request.",
+          playbook(flow, "cline"),
+        ].join("\n\n"),
+        mode: "merge-markers",
+        marker: `flow:${flow.id}`,
+        description: "Cline workspace rule with the flow playbook",
+      },
+      {
+        path: ".zhann/out/cline/mcp.json",
+        content: `${JSON.stringify({ mcpServers: { zhann: mcpEntry(opts) } }, null, 2)}\n`,
+        mode: "merge-json",
+        description: "MCP settings snippet for manual registration",
+      },
+    ],
+    notes: [
+      "Copy the zhann entry from .zhann/out/cline/mcp.json into mcpServers in your extension's MCP settings.",
+      "Set ZHANN_JUDGE_CMD in the zhann server environment to run each judge in a fresh process.",
+      `For Roo Code, copy .clinerules/${rule} to .roo/rules/${rule}.`,
+    ],
+  };
+}
+
 function compileCursor(flow: Flow, opts: CompileOptions): CompileResult {
   return {
     target: "cursor",
@@ -521,6 +566,8 @@ export function compileFlow(flow: Flow, target: Target, opts: CompileOptions = {
       return compileCursor(flow, opts);
     case "antigravity":
       return compileAntigravity(flow, opts);
+    case "cline":
+      return compileCline(flow, opts);
     case "gemini":
       return compileGemini(flow, opts);
   }
