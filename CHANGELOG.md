@@ -2,6 +2,13 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.6.0] - 2027-01-01
+
+### Added
+- **Cline / Roo Code compiler target (`--target cline`)** by [@Pybsama](https://github.com/Pybsama) ([#15](https://github.com/oguzhan-yildirim/zhann/pull/15), closes [#4](https://github.com/oguzhan-yildirim/zhann/issues/4)): Compiles workflows into `.clinerules/zhann-<flow>.md` plus a ready-to-import MCP server snippet at `.zhann/out/cline/mcp.json` (with Roo Code `.roo/rules/` notes), bringing zhann to **6 compiler targets** across CLI, MCP, Studio, and the live browser playground.
+- **Calibrated four-capture UI Visual QA template (`ui-visual-qa`)** by [@Pybsama](https://github.com/Pybsama) ([#14](https://github.com/oguzhan-yildirim/zhann/pull/14), closes [#6](https://github.com/oguzhan-yildirim/zhann/issues/6)): Ships an 8th built-in template for desktop/mobile/focus/dark-mode visual regression QA with a blind judge, calibration anchor, and hard accessibility floor.
+- **227 Automated Tests** across 10 test files.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added

@@ -109,10 +109,10 @@ function PlaygroundApp() {
       <div className="pgbar" role="banner">
         <span className="pgbar__badge">
           <span className="pgbar__dot" />
-          LIVE PLAYGROUND · v1.5.0
+          LIVE PLAYGROUND · v1.6.0
         </span>
         <span className="pgbar__text">
-          {sharedNotice ?? `100% in-browser · ${templateCount} templates, shareable #flow URLs, 5-host compiler & 67-rev diff.`}
+          {sharedNotice ?? `100% in-browser · ${templateCount} templates, shareable #flow URLs, 6-host compiler & 67-rev diff.`}
         </span>
         <div className="pgbar__acts">
           <button

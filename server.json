@@ -1,17 +1,17 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.oguzhan-yildirim/zhann",
-  "description": "Visual multi-agent canvas, 5-host compiler, and blind-jury MCP conductor with human checkpoints.",
+  "description": "Visual multi-agent canvas, 6-host compiler, and blind-jury MCP conductor with human checkpoints.",
   "repository": {
     "url": "https://github.com/oguzhan-yildirim/zhann",
     "source": "github"
   },
-  "version": "1.5.0",
+  "version": "1.6.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "zhann",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "transport": {
         "type": "stdio"
       }
