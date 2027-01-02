@@ -46,6 +46,7 @@ describe("compileFlow paths per target", () => {
     antigravity: [".agents/plugins/zhann/plugin.json", ".agents/plugins/zhann/mcp_config.json", ".agents/plugins/zhann/skills/zhann-reference-to-3d/SKILL.md"],
     gemini: ["GEMINI.md", ".gemini/commands/zhann/reference-to-3d.toml", ".gemini/settings.json"],
     cline: [".clinerules/zhann-reference-to-3d.md", ".zhann/out/cline/mcp.json"],
+    aider: ["CONVENTIONS.md"],
     copilot: [".github/instructions/zhann-reference-to-3d.instructions.md", ".vscode/mcp.json"],
   };
 
@@ -342,16 +343,21 @@ describe("writer", () => {
     expect(fs.readdirSync(dir)).toEqual([".mcp.json"]);
   });
 
-  it("merge-markers appends once, then replaces the block in place", () => {
+  it.each([
+    ["codex", "AGENTS.md"],
+    ["aider", "CONVENTIONS.md"],
+  ] as const)("%s appends its playbook once, then replaces the block in place", (target, filename) => {
     const dir = project();
-    const agentsPath = path.join(dir, "AGENTS.md");
+    const agentsPath = path.join(dir, filename);
     fs.writeFileSync(agentsPath, "# My project\n\nHand-written rules.\n");
     const flow = reference();
-    expect(writeCompiled(dir, compileFlow(flow, "codex").files).find((o) => o.path === "AGENTS.md")?.action).toBe("updated");
+    const compiled = compileFlow(flow, target);
+    expect(file(compiled.files, filename).mode).toBe("merge-markers");
+    expect(writeCompiled(dir, compiled.files).find((o) => o.path === filename)?.action).toBe("updated");
     fs.appendFileSync(agentsPath, "\n## Footer written later\n");
 
     flow.name = "Renamed flow";
-    writeCompiled(dir, compileFlow(flow, "codex").files);
+    writeCompiled(dir, compileFlow(flow, target).files);
     const text = fs.readFileSync(agentsPath, "utf8");
     expect(text.startsWith("# My project\n\nHand-written rules.\n")).toBe(true);
     expect(text.match(/<!-- zhann:flow:reference-to-3d start -->/g)).toHaveLength(1);
@@ -360,8 +366,8 @@ describe("writer", () => {
     expect(text).not.toContain("Reference to 3D, blind jury");
     expect(text.indexOf("Footer written later")).toBeGreaterThan(text.indexOf("zhann:flow:reference-to-3d end"));
 
-    const again = writeCompiled(dir, compileFlow(flow, "codex").files);
-    expect(again.find((o) => o.path === "AGENTS.md")?.action).toBe("unchanged");
+    const again = writeCompiled(dir, compileFlow(flow, target).files);
+    expect(again.find((o) => o.path === filename)?.action).toBe("unchanged");
     expect(fs.readFileSync(agentsPath, "utf8")).toBe(text);
   });
 
