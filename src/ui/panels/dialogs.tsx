@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, FilePlus2, FileCode2, FilePen, FileCheck2, Play, Sparkles, X, Boxes, Code2, Layers3, SearchCheck } from "lucide-react";
 import type { Capability, Target } from "../../core/compile.js";
+import { flowToMermaid } from "../../core/mermaid.js";
 import type { TemplateInfo } from "../../core/templates.js";
 import type { Flow } from "../../shared/schema.js";
 import type { Bridge, CompileTargetResult, SuiteStatus } from "../bridge.js";
@@ -190,6 +191,7 @@ export function CompileDialog({
         )}
         <footer className="modal__foot">
           <span className="muted small">Writes into {bridge.mode === "http" ? "this project" : "the project folder"}. JSON is merged, never clobbered.</span>
+          <CopyButton text={flowToMermaid(flow, { fenced: true })} label="Copy Mermaid" />
           <button type="button" className="btn btn--ghost" disabled={busy || !!error} onClick={() => write(true)}>
             Write all ({capabilities.length})
           </button>
@@ -329,7 +331,7 @@ export function Welcome({ templates, onPick, onBlank, version }: { templates: Te
       ["Bubbles", "Agents live inside permission bubbles: what they may write, run and reach."],
       ["Blind judges", "Reviewers that only ever see the evidence, never the conversation."],
       ["Gates", "Loop until the panel says 8.5, with plateau and regression checks."],
-      ["Everywhere", "Compile to Claude Code, Codex, Cursor, Antigravity and Gemini CLI."],
+      ["Everywhere", "Compile to 7 hosts: Claude Code, Codex, Cursor, Antigravity, Gemini CLI, Cline / Roo Code and GitHub Copilot."],
     ],
     []
   );

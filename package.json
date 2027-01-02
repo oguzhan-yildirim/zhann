@@ -1,8 +1,8 @@
 {
   "name": "zhann",
   "mcpName": "io.github.oguzhan-yildirim/zhann",
-  "version": "1.6.0",
-  "description": "Design agent workflows on a visual canvas: bubble diagrams, blind judges, score gates and permission zones. Compile them to Claude Code, Codex, Cursor, Antigravity, Gemini CLI and Cline / Roo Code, then run them through one MCP conductor.",
+  "version": "1.7.0",
+  "description": "Design agent workflows on a visual canvas: bubble diagrams, blind judges, score gates and permission zones. Compile them to Claude Code, Codex, Cursor, Antigravity, Gemini CLI, Cline / Roo Code and GitHub Copilot, then run them through one MCP conductor.",
   "type": "module",
   "license": "MIT",
   "author": {
@@ -39,7 +39,10 @@
     "antigravity",
     "gemini-cli",
     "cline",
-    "roo-code"
+    "roo-code",
+    "github-copilot",
+    "copilot",
+    "mermaid"
   ],
   "bin": {
     "zhann": "dist/server.js"

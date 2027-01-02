@@ -4,7 +4,7 @@
   <p><strong>Design multi-agent workflows on a visual canvas. Let a blind jury decide when it ships.</strong></p>
   <p>
     Permission bubbles · Blind judges · Score gates with plateau &amp; regression detection · Human-only checkpoints<br/>
-    Compiles to <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong>, <strong>Gemini CLI</strong>, and <strong>Cline / Roo Code</strong> — zero API keys, zero telemetry.
+    Compiles to <strong>Claude Code</strong>, <strong>Codex</strong>, <strong>Cursor</strong>, <strong>Antigravity</strong>, <strong>Gemini CLI</strong>, <strong>Cline / Roo Code</strong>, and <strong>GitHub Copilot</strong> — zero API keys, zero telemetry.
   </p>
 
   <p>
@@ -65,7 +65,7 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 
 ---
 
-## One canvas, six compiler targets
+## One canvas, seven compiler targets
 
 `zhann` uses **your existing AI coding agent** — no duplicate runtime, no extra API keys. Draw once, compile to native files (JSON files are merged safely; `AGENTS.md`/`GEMINI.md` sections update cleanly between markers):
 
@@ -77,6 +77,7 @@ Inspired by architectural bubble diagrams and Grasshopper's spatial clarity:
 | **Cursor** | `.cursor/rules/zhann-*.mdc`, `.cursor/mcp.json` | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
 | **Gemini CLI** | `GEMINI.md` (marked section), `.gemini/commands/zhann/*.toml`, `.gemini/settings.json` | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
 | **Cline / Roo Code** | `.clinerules/zhann-*.md` (marked section), `.zhann/out/cline/mcp.json` (snippet) | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
+| **GitHub Copilot** | `.github/instructions/zhann-*.instructions.md` (line-1 YAML frontmatter + markers), `.vscode/mcp.json` | External runner (`ZHANN_JUDGE_CMD`) | Prompted | Browser (`zhann studio`) |
 
 Run `zhann compile <flow> --target cline --write` to generate a [Cline workspace rule](https://docs.cline.bot/customization/cline-rules). For [Roo Code](https://github.com/RooCodeInc/Roo-Code/blob/main/apps/docs/docs/features/custom-instructions.md), copy the generated Markdown file into `.roo/rules/`. Copy only the `zhann` entry from `.zhann/out/cline/mcp.json` into `mcpServers` in the extension’s [MCP settings](https://docs.cline.bot/mcp/mcp-overview). The compiler leaves those settings untouched. If `.clinerules` is a single file, move its contents into a Markdown file in a `.clinerules/` directory before compiling.
 
@@ -86,7 +87,7 @@ Run `zhann compile <flow> --target cline --write` to generate a [Cline workspace
 
 ## Quickstart
 
-Requires **Node.js >= 20**. Live on npm (`zhann@1.1.0`) — zero API keys required.
+Requires **Node.js >= 20**. Live on npm (`zhann@1.7.0`) and Official MCP Registry — zero API keys required.
 
 ### 1. Instant try in any project (via `npx`)
 

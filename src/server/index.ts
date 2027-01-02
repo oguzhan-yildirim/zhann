@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { TARGETS, type Target } from "../core/compile.js";
+import { flowToMermaid } from "../core/mermaid.js";
 import { safeParseFlow, type Flow } from "../shared/schema.js";
 import { diffVersions, formatDiff } from "./diff.js";
 import { createZhannServer } from "./mcp-server.js";
@@ -51,6 +52,7 @@ ${C.bold("Usage")}
   zhann templates               List built-in templates
   zhann validate <flow>         Lint a flow (flow id or path to a .json file)
   zhann compile <flow> --target ${TARGETS.join(",")}|all [--write]
+  zhann mermaid <flow> [--lr] [--fence] [--out file.md]         Export flow as Mermaid diagram
   zhann runs                    List recent runs
   zhann run <runId>             Show a run's score history
   zhann diff <runId> <vA> <vB>  Compare scores and evidence between versions (e.g. v1 v2)
@@ -189,6 +191,23 @@ async function main() {
         for (const n of r.notes) console.log(C.dim(`  · ${n}`));
       }
       if (flags.write !== true) console.log(C.dim("\npreview only, add --write to write the files"));
+      return;
+    }
+    case "mermaid": {
+      const flow = loadFlowArg(ops, rest[0]);
+      const diagram = flowToMermaid(flow, {
+        direction: flags.lr === true ? "LR" : "TD",
+        fenced: flags.fence === true,
+      });
+      const outPath = str(flags, "out");
+      if (outPath) {
+        const abs = path.resolve(projectDir, outPath);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, diagram, "utf8");
+        console.log(`${C.green("exported")} ${abs}`);
+      } else {
+        process.stdout.write(diagram);
+      }
       return;
     }
     case "runs": {

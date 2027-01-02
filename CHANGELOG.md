@@ -2,6 +2,15 @@
 
 All notable changes to **zhann** are documented here.
 
+## [1.7.0] - 2027-01-02
+
+### Added
+- **GitHub Copilot compiler target (`--target copilot`)** by [@rajatkolhapure](https://github.com/rajatkolhapure) ([#19](https://github.com/oguzhan-yildirim/zhann/pull/19), closes [#16](https://github.com/oguzhan-yildirim/zhann/issues/16)): Compiles workflows into `.github/instructions/zhann-<flow>.instructions.md` and registers the zhann MCP server in `.vscode/mcp.json`, bringing zhann to **7 compiler targets** across CLI, MCP, Studio, and the live browser playground.
+- **Mermaid Flowchart Export (`zhann mermaid <flow>` & Studio 1-click Copy Mermaid):** Export any visual canvas workflow into GitHub-Flavored Mermaid (`flowchart TD` / `--lr`, `--fence`, `--out`) preserving permission-zone subgraphs, blind-judge panels, hard rubric floor counts, score gates, and context-policy edge labels.
+
+### Fixed
+- **Frontmatter-preserving marker merges (`mergeMarkers`):** Keeps YAML frontmatter (`---\napplyTo: "**"\n---`) at line 1 of newly generated `.github/instructions/*.instructions.md` files while still preserving user notes and updating marker sections cleanly on recompile.
+
 ## [1.6.0] - 2027-01-01
 
 ### Added

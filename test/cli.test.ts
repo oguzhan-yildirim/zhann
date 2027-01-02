@@ -39,8 +39,8 @@ describe("zhann CLI (dist/server.js)", () => {
 
   it("--version and -v print the version", () => {
     const dir = project();
-    expect(cli(["--version"], dir)).toMatchObject({ code: 0, stdout: "1.6.0\n" });
-    expect(cli(["-v"], dir).stdout.trim()).toBe("1.6.0");
+    expect(cli(["--version"], dir)).toMatchObject({ code: 0, stdout: "1.7.0\n" });
+    expect(cli(["-v"], dir).stdout.trim()).toBe("1.7.0");
   });
 
   it("--help prints usage", () => {
@@ -111,8 +111,23 @@ describe("zhann CLI (dist/server.js)", () => {
     const result = cli(["compile", "reference-to-3d", "--target", "copilot", "--write"], dir);
     expect(result.code).toBe(0);
     expect(result.stdout).toContain("ZHANN_JUDGE_CMD");
-    expect(fs.existsSync(path.join(dir, ".github/instructions/zhann-reference-to-3d.instructions.md"))).toBe(true);
+    const instructionsFile = path.join(dir, ".github/instructions/zhann-reference-to-3d.instructions.md");
+    expect(fs.existsSync(instructionsFile)).toBe(true);
+    expect(fs.readFileSync(instructionsFile, "utf8").startsWith("---\n")).toBe(true);
     expect(fs.existsSync(path.join(dir, ".vscode/mcp.json"))).toBe(true);
+  });
+
+  it("mermaid command exports flowchart to stdout and --out file", () => {
+    const dir = project();
+    expect(cli(["init"], dir).code).toBe(0);
+    const res = cli(["mermaid", "reference-to-3d", "--lr", "--fence"], dir);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain("```mermaid\nflowchart LR");
+    expect(res.stdout).toContain("subgraph z_");
+
+    const outRes = cli(["mermaid", "reference-to-3d", "--out", "docs/flow.mmd"], dir);
+    expect(outRes.code).toBe(0);
+    expect(fs.readFileSync(path.join(dir, "docs/flow.mmd"), "utf8")).toContain("flowchart TD");
   });
 
   it("init honours --template, --project and --json", () => {

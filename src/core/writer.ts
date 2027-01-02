@@ -41,11 +41,28 @@ export function markerBlock(marker: string, body: string): string {
   return `<!-- zhann:${marker} start -->\n${body.trim()}\n<!-- zhann:${marker} end -->`;
 }
 
-/** Replace the marked block in `existing`, or append it. */
+const FRONTMATTER_RE = /^(---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$))\s*/;
+
+/** Replace the marked block in `existing`, or append it, keeping YAML frontmatter at line 1. */
 export function mergeMarkers(existing: string, marker: string, body: string): string {
-  const block = markerBlock(marker, body);
+  const fmMatch = body.match(FRONTMATTER_RE);
   const esc = marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`<!-- zhann:${esc} start -->[\\s\\S]*?<!-- zhann:${esc} end -->`);
+
+  if (fmMatch) {
+    const fm = fmMatch[1].trimEnd();
+    const rest = body.slice(fmMatch[0].length);
+    const existingFm = existing.match(FRONTMATTER_RE);
+    if (existing.trim().length === 0) {
+      return `${fm}\n\n${markerBlock(marker, rest)}\n`;
+    }
+    if (existingFm && re.test(existing)) {
+      const updated = existing.replace(re, () => markerBlock(marker, rest));
+      return updated.replace(FRONTMATTER_RE, () => `${fm}\n\n`);
+    }
+  }
+
+  const block = markerBlock(marker, body);
   // Function replacer: a string replacement would expand `$&`, `$$`, `$'` etc. inside the block.
   if (re.test(existing)) return existing.replace(re, () => block);
   const sep = existing.trim().length ? (existing.endsWith("\n") ? "\n" : "\n\n") : "";

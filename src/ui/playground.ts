@@ -7,7 +7,7 @@ import type { RunState, RunSummary, Verdict, Version, VersionFlag } from "../sha
 import type { ArtifactPreview, Bridge, CompileTargetResult, RemoteSkillHit, ReplayResult, RunPayload, StudioState, SuiteStatus } from "./bridge.js";
 
 const STORAGE_KEY = "zhann-playground-v1";
-const VERSION = "1.6.0";
+const VERSION = "1.7.0";
 
 interface MilestoneSpec {
   n: number;
