@@ -112,7 +112,7 @@ function PlaygroundApp() {
           LIVE PLAYGROUND · v1.7.0
         </span>
         <span className="pgbar__text">
-          {sharedNotice ?? `100% in-browser · ${templateCount} templates, shareable #flow URLs, 6-host compiler & 67-rev diff.`}
+          {sharedNotice ?? `100% in-browser · ${templateCount} templates, shareable #flow URLs, 7-host compiler & Mermaid export.`}
         </span>
         <div className="pgbar__acts">
           <button
