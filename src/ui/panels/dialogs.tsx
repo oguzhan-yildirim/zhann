@@ -214,6 +214,11 @@ const HOST_RUN: { name: string; setup: (id: string) => string; start: (id: strin
     setup: () => "# copy the zhann entry from .zhann/out/cline/mcp.json into your extension's mcpServers",
     start: (id) => `Run the zhann flow "${id}"`,
   },
+  {
+    name: "GitHub Copilot",
+    setup: () => "# .vscode/mcp.json is written by Compile",
+    start: (id) => `Run the zhann flow "${id}"`,
+  },
   { name: "Gemini CLI", setup: () => "# .gemini/settings.json is written by Compile", start: (id) => `/zhann:${id}` },
 ];
 

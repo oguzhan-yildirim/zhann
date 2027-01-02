@@ -2,7 +2,7 @@ import type { Flow, FlowNode, NodeOf, Permissions } from "../shared/schema.js";
 import { effectivePermissions, zoneOf } from "./validate.js";
 import { briefOf } from "./prompts.js";
 
-export const TARGETS = ["claude", "codex", "cursor", "antigravity", "gemini", "cline"] as const;
+export const TARGETS = ["claude", "codex", "cursor", "antigravity", "gemini", "cline", "copilot"] as const;
 export type Target = (typeof TARGETS)[number];
 
 // Cline's extension settings live outside the project. The exported snippet
@@ -89,6 +89,15 @@ export const CAPABILITIES: Record<Target, Capability> = {
     permissions: "prompt",
     canvas: "studio",
     summary: "Cline loads the playbook from .clinerules/. Register the MCP snippet manually and set ZHANN_JUDGE_CMD for blind judges.",
+  },
+  copilot: {
+    target: "copilot",
+    name: "GitHub Copilot",
+    subagents: "runner",
+    agentTools: "prompt",
+    permissions: "prompt",
+    canvas: "studio",
+    summary: "The playbook goes into .github/instructions/ and the conductor is registered in .vscode/mcp.json. Set ZHANN_JUDGE_CMD for blind judges.",
   },
   gemini: {
     target: "gemini",
@@ -434,6 +443,38 @@ function compileCline(flow: Flow, opts: CompileOptions): CompileResult {
   };
 }
 
+function compileCopilot(flow: Flow, opts: CompileOptions): CompileResult {
+  const instructionsPath = `.github/instructions/zhann-${flow.id}.instructions.md`;
+  return {
+    target: "copilot",
+    targetName: CAPABILITIES.copilot.name,
+    files: [
+      {
+        path: instructionsPath,
+        content: [
+          `---\napplyTo: "**"\ndescription: ${yamlString(`zhann flow "${flow.name}". Use when asked to run, continue or check this flow.`)}\n---`,
+          `Apply this playbook only when asked to run, resume or check the zhann flow "${flow.id}".`,
+          "Keep conversation history, worker notes and previous scores out of every judge request.",
+          playbook(flow, "copilot"),
+        ].join("\n\n"),
+        mode: "merge-markers",
+        marker: `flow:${flow.id}`,
+        description: "GitHub Copilot custom instructions with the flow playbook",
+      },
+      {
+        path: ".vscode/mcp.json",
+        content: `${JSON.stringify({ servers: { zhann: { type: "stdio", ...mcpEntry(opts) } } }, null, 2)}\n`,
+        mode: "merge-json",
+        description: "Registers the zhann conductor in VS Code MCP config",
+      },
+    ],
+    notes: [
+      "VS Code loads custom instructions from .github/instructions/ and MCP servers from .vscode/mcp.json.",
+      "Set ZHANN_JUDGE_CMD in the zhann server environment to run each judge in a fresh process.",
+    ],
+  };
+}
+
 function compileCursor(flow: Flow, opts: CompileOptions): CompileResult {
   return {
     target: "cursor",
@@ -568,6 +609,8 @@ export function compileFlow(flow: Flow, target: Target, opts: CompileOptions = {
       return compileAntigravity(flow, opts);
     case "cline":
       return compileCline(flow, opts);
+    case "copilot":
+      return compileCopilot(flow, opts);
     case "gemini":
       return compileGemini(flow, opts);
   }

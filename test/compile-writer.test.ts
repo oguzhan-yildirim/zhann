@@ -46,6 +46,7 @@ describe("compileFlow paths per target", () => {
     antigravity: [".agents/plugins/zhann/plugin.json", ".agents/plugins/zhann/mcp_config.json", ".agents/plugins/zhann/skills/zhann-reference-to-3d/SKILL.md"],
     gemini: ["GEMINI.md", ".gemini/commands/zhann/reference-to-3d.toml", ".gemini/settings.json"],
     cline: [".clinerules/zhann-reference-to-3d.md", ".zhann/out/cline/mcp.json"],
+    copilot: [".github/instructions/zhann-reference-to-3d.instructions.md", ".vscode/mcp.json"],
   };
 
   it.each([...TARGETS])("%s", (target) => {
@@ -70,12 +71,61 @@ describe("compileFlow paths per target", () => {
     for (const t of TARGETS) {
       for (const f of compileFlow(reference(), t, { server }).files) {
         if (!f.path.endsWith("mcp.json") && !f.path.endsWith("mcp_config.json") && f.path !== ".gemini/settings.json") continue;
-        expect(JSON.parse(f.content).mcpServers.zhann).toEqual(server);
+        const parsed = JSON.parse(f.content);
+        if (t === "copilot") {
+          expect(parsed.servers.zhann).toEqual({ type: "stdio", ...server });
+        } else {
+          expect(parsed.mcpServers.zhann).toEqual(server);
+        }
       }
     }
     const toml = file(compileFlow(reference(), "codex", { server }).files, ".zhann/out/codex/config.toml").content;
     expect(toml).toContain('command = "node"');
     expect(toml).toContain('args = ["/opt/zhann/dist/server.js", "--stdio"]');
+  });
+});
+
+describe("GitHub Copilot output", () => {
+  const instructions = ".github/instructions/zhann-reference-to-3d.instructions.md";
+  const mcpConfig = ".vscode/mcp.json";
+
+  it("writes applyTo instructions and VS Code stdio MCP server config", () => {
+    const { files, notes } = compileFlow(reference(), "copilot");
+    const text = file(files, instructions).content;
+    expect(text).toContain('applyTo: "**"');
+    expect(text).toContain("zhann_run_judges");
+    expect(text).toContain("ZHANN_JUDGE_CMD");
+    expect(notes.join(" ")).toContain(".vscode/mcp.json");
+
+    const dir = project();
+    expect(writeCompiled(dir, files, true).map((o) => o.action)).toEqual(["created", "created"]);
+    expect(fs.readdirSync(dir)).toEqual([]);
+    expect(writeCompiled(dir, files).map((o) => o.action)).toEqual(["created", "created"]);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, mcpConfig), "utf8")).servers.zhann).toEqual({
+      type: "stdio",
+      command: "npx",
+      args: ["-y", "zhann", "--stdio"],
+    });
+    expect(writeCompiled(dir, files).every((o) => o.action === "unchanged")).toBe(true);
+  });
+
+  it("preserves existing instructions and MCP servers on recompile", () => {
+    const dir = project();
+    fs.mkdirSync(path.dirname(path.join(dir, instructions)), { recursive: true });
+    fs.writeFileSync(path.join(dir, instructions), "Local notes\n");
+    fs.mkdirSync(path.dirname(path.join(dir, mcpConfig)), { recursive: true });
+    fs.writeFileSync(path.join(dir, mcpConfig), JSON.stringify({ servers: { other: { command: "other" } } }));
+
+    const flow = reference();
+    writeCompiled(dir, compileFlow(flow, "copilot").files);
+    flow.name = "Updated flow";
+    writeCompiled(dir, compileFlow(flow, "copilot").files);
+
+    const text = fs.readFileSync(path.join(dir, instructions), "utf8");
+    expect(text.startsWith("Local notes\n")).toBe(true);
+    expect(text.match(/# zhann flow:/g)).toHaveLength(1);
+    expect(text).toContain("# zhann flow: Updated flow");
+    expect(JSON.parse(fs.readFileSync(path.join(dir, mcpConfig), "utf8")).servers.other).toEqual({ command: "other" });
   });
 });
 
