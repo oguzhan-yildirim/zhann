@@ -2,12 +2,11 @@ import type { Flow, FlowNode, NodeOf, Permissions } from "../shared/schema.js";
 import { effectivePermissions, zoneOf } from "./validate.js";
 import { briefOf } from "./prompts.js";
 
-export const TARGETS = ["claude", "codex", "cursor", "antigravity", "gemini", "cline", "copilot"] as const;
+export const TARGETS = ["claude", "codex", "cursor", "antigravity", "gemini", "cline", "copilot", "aider"] as const;
 export type Target = (typeof TARGETS)[number];
 
-// Cline's extension settings live outside the project. The exported snippet
-// alone cannot tell Studio whether the server has actually been registered.
-export const DISCOVERABLE_TARGETS = TARGETS.filter((target) => target !== "cline");
+// Neither Cline's exported snippet nor Aider's conventions indicate MCP registration.
+export const DISCOVERABLE_TARGETS = TARGETS.filter((target) => target !== "cline" && target !== "aider");
 
 export type WriteMode = "replace" | "merge-json" | "merge-markers";
 
@@ -89,6 +88,15 @@ export const CAPABILITIES: Record<Target, Capability> = {
     permissions: "prompt",
     canvas: "studio",
     summary: "Cline loads the playbook from .clinerules/. Register the MCP snippet manually and set ZHANN_JUDGE_CMD for blind judges.",
+  },
+  aider: {
+    target: "aider",
+    name: "Aider",
+    subagents: "runner",
+    agentTools: "prompt",
+    permissions: "prompt",
+    canvas: "studio",
+    summary: "Load the flow playbook from CONVENTIONS.md. Blind judges run in separate processes through ZHANN_JUDGE_CMD.",
   },
   copilot: {
     target: "copilot",
@@ -443,6 +451,26 @@ function compileCline(flow: Flow, opts: CompileOptions): CompileResult {
   };
 }
 
+function compileAider(flow: Flow): CompileResult {
+  return {
+    target: "aider",
+    targetName: CAPABILITIES.aider.name,
+    files: [
+      {
+        path: "CONVENTIONS.md",
+        content: playbook(flow, "aider"),
+        mode: "merge-markers",
+        marker: `flow:${flow.id}`,
+        description: "Playbook section in CONVENTIONS.md",
+      },
+    ],
+    notes: [
+      "Load the playbook with `aider --read CONVENTIONS.md`.",
+      "Set ZHANN_JUDGE_CMD in the zhann server environment so each blind judge runs in a fresh process outside the Aider conversation.",
+    ],
+  };
+}
+
 function compileCopilot(flow: Flow, opts: CompileOptions): CompileResult {
   const instructionsPath = `.github/instructions/zhann-${flow.id}.instructions.md`;
   return {
@@ -609,6 +637,8 @@ export function compileFlow(flow: Flow, target: Target, opts: CompileOptions = {
       return compileAntigravity(flow, opts);
     case "cline":
       return compileCline(flow, opts);
+    case "aider":
+      return compileAider(flow);
     case "copilot":
       return compileCopilot(flow, opts);
     case "gemini":

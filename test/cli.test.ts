@@ -105,6 +105,24 @@ describe("zhann CLI (dist/server.js)", () => {
     expect(fs.existsSync(path.join(dir, ".zhann/out/cline/mcp.json"))).toBe(true);
   });
 
+  it("compile --target aider previews and writes a blind-jury playbook", () => {
+    const dir = project();
+    expect(cli(["init"], dir).code).toBe(0);
+    const args = ["compile", "reference-to-3d", "--target", "aider"];
+    const conventions = path.join(dir, "CONVENTIONS.md");
+    const preview = cli(args, dir);
+    expect(preview.code).toBe(0);
+    expect(preview.stdout).toContain("CONVENTIONS.md");
+    expect(fs.existsSync(conventions)).toBe(false);
+
+    const result = cli([...args, "--write"], dir);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("ZHANN_JUDGE_CMD");
+    const playbook = fs.readFileSync(conventions, "utf8");
+    expect(playbook).toContain("<!-- zhann:flow:reference-to-3d start -->");
+    expect(playbook).toContain("zhann_run_judges");
+  });
+
   it("compile --target copilot writes instructions and .vscode/mcp.json", () => {
     const dir = project();
     expect(cli(["init"], dir).code).toBe(0);

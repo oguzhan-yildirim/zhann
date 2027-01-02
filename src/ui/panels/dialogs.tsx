@@ -221,6 +221,11 @@ const HOST_RUN: { name: string; setup: (id: string) => string; start: (id: strin
     setup: () => "# .vscode/mcp.json is written by Compile",
     start: (id) => `Run the zhann flow "${id}"`,
   },
+  {
+    name: "Aider",
+    setup: () => "# Set ZHANN_JUDGE_CMD in the zhann server environment, then launch Aider\naider --read CONVENTIONS.md",
+    start: (id) => `Follow the playbook for the zhann flow "${id}" in CONVENTIONS.md`,
+  },
   { name: "Gemini CLI", setup: () => "# .gemini/settings.json is written by Compile", start: (id) => `/zhann:${id}` },
 ];
 
